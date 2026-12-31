@@ -1,0 +1,34 @@
+import {
+  Building2,
+  MessageCircle,
+  QrCode,
+  TrendingUp,
+  Users,
+  UtensilsCrossed,
+} from "lucide-react";
+import type { ProductItem } from "@/lib/types";
+
+export function ProductIcon({
+  icon,
+  className = "h-5 w-5",
+}: {
+  icon: ProductItem["icon"];
+  className?: string;
+}) {
+  switch (icon) {
+    case "crm":
+      return <TrendingUp className={className} />;
+    case "whatsapp":
+      return <MessageCircle className={className} />;
+    case "qr":
+      return <QrCode className={className} />;
+    case "hrm":
+      return <Users className={className} />;
+    case "restaurant":
+      return <UtensilsCrossed className={className} />;
+    case "hotel":
+      return <Building2 className={className} />;
+    default:
+      return <TrendingUp className={className} />;
+  }
+}

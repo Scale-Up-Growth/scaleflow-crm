@@ -1,0 +1,1527 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  FileText,
+  Flame,
+  LayoutDashboard,
+  LayoutGrid,
+  List,
+  MessageCircle,
+  Mic,
+  Moon,
+  Phone,
+  PhoneCall,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+  Webhook,
+  X,
+} from "lucide-react";
+import { useAppStore } from "@/lib/store";
+import {
+  computeLeadScore,
+  formatDateTime,
+  formatINR,
+  formatShortDate,
+  generateOwnerDigest,
+  generateWhatsAppReply,
+  isOverdue,
+  isToday,
+  LEAD_STAGES,
+} from "@/lib/helpers";
+import type { IndustryPreset, Lead, LeadSource, LeadStage } from "@/lib/types";
+import { VoiceLeadModal } from "./VoiceLeadModal";
+import { QuoteModal } from "./QuoteModal";
+
+type WorkspaceTab =
+  | "dashboard"
+  | "pipeline"
+  | "calling"
+  | "whatsapp"
+  | "quotes"
+  | "integrations";
+
+export function CrmWorkspace() {
+  const {
+    state,
+    auth,
+    signOut,
+    addLead,
+    updateLead,
+    deleteLead,
+    addLeadActivity,
+    importLeadsCsv,
+    setRoundRobinEnabled,
+    setWhatsappSettings,
+    createQuotation,
+    switchIndustryPreset,
+  } = useAppStore();
+
+  const [tab, setTab] = useState<WorkspaceTab>("dashboard");
+  const [dark, setDark] = useState(false);
+  const [pipelineView, setPipelineView] = useState<"kanban" | "list">("kanban");
+  const [search, setSearch] = useState("");
+  const [stageFilter, setStageFilter] = useState<string>("All");
+  const [digestLang, setDigestLang] = useState<"hinglish" | "english">("hinglish");
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [noteInput, setNoteInput] = useState("");
+
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Add lead form
+  const [newName, setNewName] = useState("");
+  const [newCompany, setNewCompany] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [newCity, setNewCity] = useState("");
+  const [newValue, setNewValue] = useState(50000);
+  const [newSource, setNewSource] = useState<LeadSource>("Manual");
+  const [newStage, setNewStage] = useState<LeadStage>("New Lead");
+  const [newFollowUp, setNewFollowUp] = useState(
+    new Date(Date.now() + 86400000).toISOString().slice(0, 16)
+  );
+  const [newNotes, setNewNotes] = useState("");
+
+  // Calling queue index
+  const [callIdx, setCallIdx] = useState(0);
+
+  // WhatsApp reply writer
+  const [waLeadId, setWaLeadId] = useState(state.leads[0]?.id || "");
+  const [waTone, setWaTone] = useState<"polite" | "value" | "urgent">("polite");
+  const [waLang, setWaLang] = useState<"hinglish" | "english">("hinglish");
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const activeLeads = useMemo(
+    () => state.leads.filter((l) => l.stage !== "Won" && l.stage !== "Lost"),
+    [state.leads]
+  );
+
+  const pipelineValue = useMemo(
+    () => activeLeads.reduce((s, l) => s + l.value, 0),
+    [activeLeads]
+  );
+  const wonValue = useMemo(
+    () => state.leads.filter((l) => l.stage === "Won").reduce((s, l) => s + l.value, 0),
+    [state.leads]
+  );
+  const todayFollowUps = useMemo(
+    () => activeLeads.filter((l) => isToday(l.nextFollowUp)),
+    [activeLeads]
+  );
+  const overdueFollowUps = useMemo(
+    () => activeLeads.filter((l) => isOverdue(l.nextFollowUp, l.stage)),
+    [activeLeads]
+  );
+  const hotLeads = useMemo(
+    () => activeLeads.filter((l) => computeLeadScore(l).tier === "Hot"),
+    [activeLeads]
+  );
+
+  const digestLines = useMemo(
+    () => generateOwnerDigest(state.leads, state.quotations, state.team, digestLang),
+    [state.leads, state.quotations, state.team, digestLang]
+  );
+
+  const filteredLeads = useMemo(() => {
+    return state.leads.filter((l) => {
+      if (stageFilter !== "All" && l.stage !== stageFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        l.name.toLowerCase().includes(q) ||
+        l.company.toLowerCase().includes(q) ||
+        l.city.toLowerCase().includes(q) ||
+        l.phone.includes(q)
+      );
+    });
+  }, [state.leads, search, stageFilter]);
+
+  const callingQueue = useMemo(() => {
+    return [...activeLeads].sort((a, b) => {
+      const ao = isOverdue(a.nextFollowUp, a.stage) ? 0 : isToday(a.nextFollowUp) ? 1 : 2;
+      const bo = isOverdue(b.nextFollowUp, b.stage) ? 0 : isToday(b.nextFollowUp) ? 1 : 2;
+      return ao - bo;
+    });
+  }, [activeLeads]);
+
+  const currentCallLead = callingQueue[callIdx % Math.max(1, callingQueue.length)];
+  const selectedLead = state.leads.find((l) => l.id === selectedLeadId) || null;
+  const waLead = state.leads.find((l) => l.id === waLeadId) || state.leads[0];
+
+  const handleAddLeadSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = addLead({
+      name: newName.trim(),
+      company: newCompany.trim(),
+      phone: newPhone.trim(),
+      email: "",
+      city: newCity.trim(),
+      source: newSource,
+      stage: newStage,
+      value: Number(newValue) || 0,
+      nextFollowUp: newFollowUp,
+      notes: newNotes.trim(),
+    });
+    if (!res.added && res.duplicate) {
+      showToast(`Duplicate blocked! Phone already belongs to ${res.duplicate.name}.`);
+      return;
+    }
+    setAddOpen(false);
+    setNewName("");
+    setNewCompany("");
+    setNewPhone("");
+    setNewCity("");
+    setNewNotes("");
+    showToast(`Lead saved & assigned to ${res.lead?.assignedTo}!`);
+  };
+
+  const handleExportCsv = () => {
+    const header = "Name,Company,Phone,City,Source,Stage,Value,AssignedTo,NextFollowUp";
+    const rows = state.leads.map(
+      (l) =>
+        `"${l.name}","${l.company}","${l.phone}","${l.city}","${l.source}","${l.stage}",${l.value},"${l.assignedTo}","${l.nextFollowUp}"`
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${state.brand.brandName.toLowerCase()}-leads.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("CSV exported successfully!");
+  };
+
+  const handleImportCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || "");
+      const lines = text.split(/\r?\n/).filter((ln) => ln.trim());
+      const rows: Array<Partial<Lead>> = [];
+      for (let i = 1; i < lines.length; i += 1) {
+        const cols = lines[i].split(",").map((c) => c.replace(/^"|"$/g, "").trim());
+        if (cols[0]) {
+          rows.push({
+            name: cols[0],
+            company: cols[1] || "",
+            phone: cols[2] || "",
+            city: cols[3] || "",
+            value: Number(cols[6]) || 0,
+          });
+        }
+      }
+      const res = importLeadsCsv(rows);
+      showToast(`Imported ${res.added} leads (${res.skipped} duplicates skipped).`);
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const simulateIndiaMartLead = () => {
+    const names = [
+      { name: "Pankaj Bansal", company: "Bansal Traders", city: "Ludhiana", phone: `98765${Math.floor(10000 + Math.random() * 89999)}`, value: 165000 },
+      { name: "Shreya Kulkarni", company: "Kulkarni Exports", city: "Nashik", phone: `98220${Math.floor(10000 + Math.random() * 89999)}`, value: 310000 },
+      { name: "Gaurav Arora", company: "Arora Builders", city: "Gurugram", phone: `98111${Math.floor(10000 + Math.random() * 89999)}`, value: 420000 },
+    ];
+    const pick = names[Math.floor(Math.random() * names.length)];
+    const res = addLead({
+      name: pick.name,
+      company: pick.company,
+      phone: pick.phone,
+      email: "",
+      city: pick.city,
+      source: "IndiaMART",
+      stage: "New Lead",
+      value: pick.value,
+      nextFollowUp: new Date().toISOString().slice(0, 16),
+      notes: "Instant BuyLead auto-captured via simulated IndiaMART webhook.",
+    });
+    if (res.added && res.lead) {
+      showToast(`⚡ IndiaMART lead captured & assigned to ${res.lead.assignedTo}!`);
+    }
+  };
+
+  const sendWhatsApp = (lead: Lead, msg: string) => {
+    const clean = lead.phone.replace(/\D/g, "");
+    const phone = clean.length === 10 ? `91${clean}` : clean;
+    addLeadActivity(lead.id, "whatsapp", `Sent WhatsApp: "${msg.slice(0, 65)}..."`);
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const surface = dark ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-200 text-slate-900";
+  const muted = dark ? "text-slate-400" : "text-slate-500";
+  const shellBg = dark ? "bg-slate-950 text-slate-100" : "bg-[#f8fafc] text-slate-900";
+
+  return (
+    <div className={`min-h-screen ${shellBg}`}>
+      {/* Toast */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-slate-950 px-4 py-3 text-xs font-semibold text-white shadow-2xl ring-1 ring-white/10">
+          {toast}
+        </div>
+      )}
+
+      {/* Top App Bar */}
+      <header
+        className={`sticky top-0 z-30 border-b backdrop-blur-xl ${
+          dark ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"
+        }`}
+      >
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className={`rounded-lg p-1.5 transition ${
+                dark ? "hover:bg-slate-800" : "hover:bg-slate-100"
+              }`}
+              title="Back to Website"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <span className="brand-bg flex h-8 w-8 items-center justify-center rounded-lg text-xs font-black text-white">
+                {state.brand.brandName.slice(0, 1).toUpperCase()}
+              </span>
+              <div className="leading-none">
+                <span className="block text-sm font-extrabold">{state.brand.brandName} CRM</span>
+                <span className={`text-[10px] font-medium ${muted}`}>
+                  Live Interactive Demo · Unlimited Users
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Industry Template Switcher */}
+            <select
+              value={state.industryPreset}
+              onChange={(e) => {
+                switchIndustryPreset(e.target.value as IndustryPreset);
+                showToast("Industry sample workspace loaded!");
+              }}
+              className={`hidden rounded-lg border px-2.5 py-1.5 text-xs font-semibold sm:block ${
+                dark
+                  ? "border-slate-700 bg-slate-900 text-slate-200"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
+            >
+              <option value="msme">Template: General MSME</option>
+              <option value="real_estate">Template: Real Estate</option>
+              <option value="agency">Template: Digital Agency</option>
+              <option value="hospitality">Template: Hotel / Events</option>
+            </select>
+
+            <button
+              onClick={() => setVoiceOpen(true)}
+              className="brand-bg inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white shadow-sm"
+            >
+              <Mic className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Voice Lead</span>
+            </button>
+
+            <button
+              onClick={() => setAddOpen(true)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                dark
+                  ? "border-slate-700 bg-slate-900 text-white hover:bg-slate-800"
+                  : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Add Lead</span>
+            </button>
+
+            <button
+              onClick={() => setDark((d) => !d)}
+              className={`rounded-lg border p-2 ${
+                dark
+                  ? "border-slate-700 bg-slate-900 text-amber-400"
+                  : "border-slate-200 bg-white text-slate-600"
+              }`}
+              title="Toggle Light / Dark Mode"
+            >
+              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Sub-Bar */}
+        <div className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-4 pb-2 sm:px-6">
+          {(
+            [
+              { id: "dashboard", label: "Owner Dashboard", icon: LayoutDashboard },
+              { id: "pipeline", label: "Pipeline & Leads", icon: LayoutGrid },
+              { id: "calling", label: "Power Calling", icon: PhoneCall },
+              { id: "whatsapp", label: "WhatsApp AI", icon: MessageCircle },
+              { id: "quotes", label: "Live Quotations", icon: FileText },
+              { id: "integrations", label: "Lead Capture", icon: Webhook },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                tab === item.id
+                  ? "brand-bg text-white shadow-sm"
+                  : dark
+                  ? "text-slate-400 hover:bg-slate-800 hover:text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <item.icon className="h-3.5 w-3.5" />
+              {item.label}
+            </button>
+          ))}
+          <Link
+            href="/admin"
+            className={`ml-auto shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              dark ? "text-emerald-400 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"
+            }`}
+          >
+            Owner Admin →
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+        {/* Cloud Sync / Auth Status Strip */}
+        <div
+          className={`mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+            auth.user && auth.cloudStatus === "connected"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : auth.cloudStatus === "setup_needed"
+              ? "border-amber-200 bg-amber-50 text-amber-900"
+              : "border-indigo-200 bg-indigo-50/70 text-indigo-900"
+          }`}
+        >
+          {auth.user && auth.cloudStatus === "connected" ? (
+            <>
+              <span className="font-semibold">
+                ● Cloud Synced ({auth.user.email}) — Leads & quotes save live in Supabase!
+              </span>
+              <button
+                onClick={() => signOut()}
+                className="rounded-lg bg-white px-3 py-1 font-bold text-slate-800 shadow-sm hover:bg-slate-50"
+              >
+                Sign Out
+              </button>
+            </>
+          ) : auth.cloudStatus === "setup_needed" ? (
+            <span className="font-semibold">
+              ⚠ Supabase connected, run <code>supabase/schema.sql</code> in SQL Editor once to enable cloud sync.
+            </span>
+          ) : (
+            <>
+              <span className="font-semibold">
+                ✨ Instant Demo Mode — Explore freely! Sign up free to save leads permanently to the cloud.
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/login"
+                  className="rounded-lg border border-indigo-300 bg-white px-3 py-1 font-bold text-indigo-800"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/signup"
+                  className="brand-bg rounded-lg px-3 py-1 font-bold text-white"
+                >
+                  Create Free Account →
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* TAB 1: OWNER DASHBOARD */}
+        {tab === "dashboard" && (
+          <div className="space-y-6">
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className={`rounded-2xl border p-5 ${surface}`}>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Active Pipeline</p>
+                <p className="mt-2 text-2xl font-extrabold sm:text-3xl">{formatINR(pipelineValue)}</p>
+                <p className={`mt-1 text-xs ${muted}`}>{activeLeads.length} open deals</p>
+              </div>
+              <div className={`rounded-2xl border p-5 ${surface}`}>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Closed Won</p>
+                <p className="mt-2 text-2xl font-extrabold text-emerald-600 sm:text-3xl">
+                  {formatINR(wonValue)}
+                </p>
+                <p className={`mt-1 text-xs ${muted}`}>
+                  {state.leads.filter((l) => l.stage === "Won").length} won deals
+                </p>
+              </div>
+              <div className={`rounded-2xl border p-5 ${surface}`}>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Today&apos;s Follow-ups</p>
+                <p className="mt-2 text-2xl font-extrabold text-indigo-600 sm:text-3xl">
+                  {todayFollowUps.length}
+                </p>
+                <p className={`mt-1 text-xs ${muted}`}>Ready in Power Calling</p>
+              </div>
+              <div className={`rounded-2xl border p-5 ${surface}`}>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Overdue Alerts</p>
+                <p className="mt-2 text-2xl font-extrabold text-rose-600 sm:text-3xl">
+                  {overdueFollowUps.length}
+                </p>
+                <p className={`mt-1 text-xs ${muted}`}>Needs immediate call</p>
+              </div>
+            </div>
+
+            {/* AI 30-Sec Owner Digest */}
+            <div className="rounded-2xl border border-indigo-500/30 bg-slate-950 p-6 text-white shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-emerald-400" />
+                  <h2 className="text-lg font-extrabold">AI 30-Second Evening Owner Digest</h2>
+                </div>
+                <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-xs">
+                  <button
+                    onClick={() => setDigestLang("hinglish")}
+                    className={`rounded-md px-3 py-1 font-semibold ${
+                      digestLang === "hinglish" ? "bg-white text-slate-950" : "text-slate-300"
+                    }`}
+                  >
+                    Hinglish
+                  </button>
+                  <button
+                    onClick={() => setDigestLang("english")}
+                    className={`rounded-md px-3 py-1 font-semibold ${
+                      digestLang === "english" ? "bg-white text-slate-950" : "text-slate-300"
+                    }`}
+                  >
+                    English
+                  </button>
+                </div>
+              </div>
+              <ul className="mt-4 space-y-2 text-sm text-slate-200">
+                {digestLines.map((line, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {/* Team Accountability */}
+              <div className={`rounded-2xl border p-5 lg:col-span-2 ${surface}`}>
+                <h3 className="text-base font-bold">Team Follow-up Accountability</h3>
+                <div className="mt-4 overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className={muted}>
+                      <tr className="border-b border-slate-200/30">
+                        <th className="pb-2.5 font-semibold">Salesperson</th>
+                        <th className="pb-2.5 font-semibold">Open Deals</th>
+                        <th className="pb-2.5 font-semibold">Pipeline ₹</th>
+                        <th className="pb-2.5 font-semibold">Overdue</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/20">
+                      {state.team.map((m) => {
+                        const mine = activeLeads.filter((l) => l.assignedTo === m.name);
+                        const myOverdue = mine.filter((l) => isOverdue(l.nextFollowUp, l.stage)).length;
+                        const myVal = mine.reduce((s, l) => s + l.value, 0);
+                        return (
+                          <tr key={m.id}>
+                            <td className="py-3 font-semibold">
+                              {m.name} <span className={`block text-[10px] font-normal ${muted}`}>{m.role}</span>
+                            </td>
+                            <td className="py-3">{mine.length}</td>
+                            <td className="py-3 font-semibold">{formatINR(myVal)}</td>
+                            <td className="py-3">
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                  myOverdue > 0
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-emerald-50 text-emerald-700"
+                                }`}
+                              >
+                                {myOverdue > 0 ? `${myOverdue} missed` : "On track"}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Quote View Alerts + Hot Deals */}
+              <div className="space-y-4">
+                <div className={`rounded-2xl border p-5 ${surface}`}>
+                  <h3 className="flex items-center gap-2 text-base font-bold">
+                    <Eye className="h-4 w-4 text-amber-500" /> Live Quotation Alerts
+                  </h3>
+                  <div className="mt-3 space-y-2.5">
+                    {state.quotations.slice(0, 3).map((q) => (
+                      <div
+                        key={q.id}
+                        className={`rounded-xl border p-3 text-xs ${
+                          dark ? "border-slate-800 bg-slate-950" : "border-slate-100 bg-slate-50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-bold">
+                          <span>{q.customerName}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] ${
+                              q.status === "Approved"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : q.views > 0
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-200 text-slate-700"
+                            }`}
+                          >
+                            {q.status === "Approved" ? "Approved ✓" : `${q.views} views`}
+                          </span>
+                        </div>
+                        <p className={`mt-1 ${muted}`}>
+                          #{q.quoteNumber} · {q.lastViewedAt ? `Last seen ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-5 ${surface}`}>
+                  <h3 className="flex items-center gap-2 text-base font-bold">
+                    <Flame className="h-4 w-4 text-rose-500" /> Top Hot Deals ({hotLeads.length})
+                  </h3>
+                  <div className="mt-3 space-y-2">
+                    {hotLeads.slice(0, 3).map((l) => (
+                      <button
+                        key={l.id}
+                        onClick={() => {
+                          setSelectedLeadId(l.id);
+                          setTab("pipeline");
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl border p-2.5 text-left text-xs transition hover:border-indigo-400 ${
+                          dark ? "border-slate-800 bg-slate-950" : "border-slate-100 bg-slate-50"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold">{l.name}</p>
+                          <p className={muted}>{l.stage} · {l.assignedTo}</p>
+                        </div>
+                        <span className="font-extrabold text-emerald-600">{formatINR(l.value)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: PIPELINE & LEADS */}
+        {tab === "pipeline" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search name, city, phone..."
+                    className={`rounded-xl border py-2 pl-9 pr-3 text-xs outline-none ${
+                      dark
+                        ? "border-slate-700 bg-slate-900 text-white"
+                        : "border-slate-200 bg-white text-slate-900"
+                    }`}
+                  />
+                </div>
+                <select
+                  value={stageFilter}
+                  onChange={(e) => setStageFilter(e.target.value)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <option value="All">All Stages</option>
+                  {LEAD_STAGES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <Upload className="h-3.5 w-3.5" /> Import CSV
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv"
+                  onChange={handleImportCsv}
+                  className="hidden"
+                />
+                <button
+                  onClick={handleExportCsv}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <Download className="h-3.5 w-3.5" /> Export
+                </button>
+                <div className={`inline-flex rounded-lg border p-0.5 ${dark ? "border-slate-700" : "border-slate-200 bg-white"}`}>
+                  <button
+                    onClick={() => setPipelineView("kanban")}
+                    className={`rounded-md p-1.5 ${pipelineView === "kanban" ? "brand-bg text-white" : ""}`}
+                    title="Kanban View"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => setPipelineView("list")}
+                    className={`rounded-md p-1.5 ${pipelineView === "list" ? "brand-bg text-white" : ""}`}
+                    title="List View"
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {pipelineView === "kanban" ? (
+              <div className="flex gap-4 overflow-x-auto pb-4">
+                {LEAD_STAGES.filter((s) => stageFilter === "All" || s === stageFilter).map((stage) => {
+                  const items = filteredLeads.filter((l) => l.stage === stage);
+                  const sum = items.reduce((a, b) => a + b.value, 0);
+                  return (
+                    <div
+                      key={stage}
+                      className={`w-72 shrink-0 rounded-2xl border p-3 ${
+                        dark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-100/70"
+                      }`}
+                    >
+                      <div className="mb-3 flex items-center justify-between px-1">
+                        <div>
+                          <p className="text-xs font-extrabold">{stage}</p>
+                          <p className={`text-[10px] ${muted}`}>{formatINR(sum)}</p>
+                        </div>
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+                          {items.length}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {items.map((lead) => {
+                          const score = computeLeadScore(lead);
+                          const overdue = isOverdue(lead.nextFollowUp, lead.stage);
+                          return (
+                            <div
+                              key={lead.id}
+                              onClick={() => setSelectedLeadId(lead.id)}
+                              className={`cursor-pointer rounded-xl border p-3.5 transition hover:border-indigo-400 hover:shadow-md ${surface}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <p className="text-sm font-bold">{lead.name}</p>
+                                  <p className={`text-[11px] ${muted}`}>
+                                    {lead.company || lead.city || lead.source}
+                                  </p>
+                                </div>
+                                <span
+                                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                    score.tier === "Hot"
+                                      ? "bg-orange-50 text-orange-700"
+                                      : score.tier === "Warm"
+                                      ? "bg-amber-50 text-amber-700"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {score.tier === "Hot" ? "🔥" : ""} {score.score}
+                                </span>
+                              </div>
+                              <div className="mt-3 flex items-center justify-between text-xs">
+                                <span className="font-extrabold text-emerald-600">
+                                  {formatINR(lead.value)}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-semibold ${
+                                    overdue ? "text-rose-600" : muted
+                                  }`}
+                                >
+                                  {overdue ? "⚠ Overdue" : formatShortDate(lead.nextFollowUp)}
+                                </span>
+                              </div>
+                              <div className={`mt-2 flex items-center justify-between border-t border-slate-200/20 pt-2 text-[10px] ${muted}`}>
+                                <span>{lead.assignedTo}</span>
+                                <span>{lead.source}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className={`overflow-x-auto rounded-2xl border ${surface}`}>
+                <table className="w-full min-w-[760px] text-left text-xs">
+                  <thead className={`border-b border-slate-200/30 uppercase tracking-wider ${muted}`}>
+                    <tr>
+                      <th className="px-4 py-3">Lead</th>
+                      <th className="px-4 py-3">Stage</th>
+                      <th className="px-4 py-3">Score</th>
+                      <th className="px-4 py-3">Value</th>
+                      <th className="px-4 py-3">Assigned</th>
+                      <th className="px-4 py-3">Next Follow-up</th>
+                      <th className="px-4 py-3">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/20">
+                    {filteredLeads.map((l) => {
+                      const score = computeLeadScore(l);
+                      return (
+                        <tr key={l.id} className={dark ? "hover:bg-slate-800/40" : "hover:bg-slate-50"}>
+                          <td className="px-4 py-3">
+                            <button
+                              onClick={() => setSelectedLeadId(l.id)}
+                              className="text-left font-bold hover:text-indigo-600"
+                            >
+                              {l.name}
+                            </button>
+                            <p className={`text-[10px] ${muted}`}>{l.phone} · {l.city}</p>
+                          </td>
+                          <td className="px-4 py-3">
+                            <select
+                              value={l.stage}
+                              onChange={(e) =>
+                                updateLead(
+                                  l.id,
+                                  { stage: e.target.value as LeadStage },
+                                  `Stage moved to ${e.target.value}`,
+                                  "stage"
+                                )
+                              }
+                              className={`rounded-lg border px-2 py-1 text-xs ${
+                                dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                              }`}
+                            >
+                              {LEAD_STAGES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-4 py-3 font-bold">{score.tier} ({score.score})</td>
+                          <td className="px-4 py-3 font-bold text-emerald-600">{formatINR(l.value)}</td>
+                          <td className="px-4 py-3">{l.assignedTo}</td>
+                          <td className="px-4 py-3">{formatDateTime(l.nextFollowUp)}</td>
+                          <td className="px-4 py-3">
+                            <button
+                              onClick={() => setSelectedLeadId(l.id)}
+                              className="brand-text font-semibold hover:underline"
+                            >
+                              Open
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: POWER CALLING QUEUE */}
+        {tab === "calling" && (
+          <div className="mx-auto max-w-lg space-y-4 py-4">
+            <div className="text-center">
+              <p className="brand-text text-xs font-bold uppercase tracking-widest">
+                Mobile 1-Thumb Field Sales Mode
+              </p>
+              <h2 className="mt-1 text-2xl font-extrabold">Power Calling Queue</h2>
+              <p className={`text-xs ${muted}`}>
+                {callingQueue.length} prioritized leads (overdue & today first)
+              </p>
+            </div>
+
+            {currentCallLead ? (
+              <div className={`rounded-3xl border p-6 shadow-xl ${surface}`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                      {currentCallLead.stage} · {currentCallLead.source}
+                    </span>
+                    <h3 className="mt-2 text-2xl font-extrabold">{currentCallLead.name}</h3>
+                    <p className={`text-sm ${muted}`}>
+                      {currentCallLead.company || currentCallLead.city} · {currentCallLead.phone}
+                    </p>
+                  </div>
+                  <p className="text-lg font-extrabold text-emerald-600">
+                    {formatINR(currentCallLead.value)}
+                  </p>
+                </div>
+
+                {isOverdue(currentCallLead.nextFollowUp, currentCallLead.stage) && (
+                  <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                    <AlertTriangle className="h-4 w-4" /> Overdue follow-up from{" "}
+                    {formatDateTime(currentCallLead.nextFollowUp)}
+                  </div>
+                )}
+
+                <div
+                  className={`mt-4 rounded-xl border p-3.5 text-sm ${
+                    dark ? "border-slate-800 bg-slate-950" : "border-slate-100 bg-slate-50"
+                  }`}
+                >
+                  {currentCallLead.notes || "No notes yet."}
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <a
+                    href={`tel:${currentCallLead.phone}`}
+                    onClick={() =>
+                      addLeadActivity(currentCallLead.id, "call", "Placed call via Power Queue")
+                    }
+                    className="brand-bg flex items-center justify-center gap-2 rounded-2xl py-4 text-sm font-bold text-white shadow-lg"
+                  >
+                    <Phone className="h-5 w-5" /> Call Now
+                  </a>
+                  <button
+                    onClick={() =>
+                      sendWhatsApp(
+                        currentCallLead,
+                        generateWhatsAppReply(currentCallLead, "polite", "hinglish", state.brand.brandName)
+                      )
+                    }
+                    className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-4 text-sm font-bold text-white shadow-lg"
+                  >
+                    <MessageCircle className="h-5 w-5" /> WhatsApp
+                  </button>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => {
+                      const tmr = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
+                      updateLead(
+                        currentCallLead.id,
+                        { nextFollowUp: tmr },
+                        "Rescheduled follow-up for tomorrow",
+                        "call"
+                      );
+                      setCallIdx((i) => i + 1);
+                      showToast("Scheduled for tomorrow → Next lead loaded!");
+                    }}
+                    className="rounded-xl border border-slate-200 py-3 text-xs font-bold hover:bg-slate-50 dark:border-slate-700"
+                  >
+                    Follow-up Tomorrow →
+                  </button>
+                  <button
+                    onClick={() => setCallIdx((i) => i + 1)}
+                    className="rounded-xl bg-slate-900 py-3 text-xs font-bold text-white"
+                  >
+                    Skip to Next ({(callIdx % callingQueue.length) + 1}/{callingQueue.length})
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className={`rounded-2xl border p-10 text-center ${surface}`}>
+                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
+                <p className="mt-2 font-bold">All caught up! Zero pending calls.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: WHATSAPP AI HUB */}
+        {tab === "whatsapp" && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className={`rounded-2xl border p-6 lg:col-span-7 ${surface}`}>
+              <h2 className="text-lg font-extrabold">AI Hinglish & English WhatsApp Writer</h2>
+              <p className={`mt-1 text-xs ${muted}`}>
+                Works on Day 1 without Meta API approval. Click Send to open WhatsApp pre-filled and log activity.
+              </p>
+
+              <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <select
+                  value={waLead?.id || ""}
+                  onChange={(e) => setWaLeadId(e.target.value)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  {state.leads.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name} ({formatINR(l.value)})
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={waTone}
+                  onChange={(e) => setWaTone(e.target.value as "polite" | "value" | "urgent")}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <option value="polite">Tone: Polite Check-in</option>
+                  <option value="value">Tone: Value / Quote Push</option>
+                  <option value="urgent">Tone: Urgent Close</option>
+                </select>
+                <select
+                  value={waLang}
+                  onChange={(e) => setWaLang(e.target.value as "hinglish" | "english")}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  <option value="hinglish">Hinglish (Best in India)</option>
+                  <option value="english">Professional English</option>
+                </select>
+              </div>
+
+              {waLead && (
+                <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 text-sm leading-relaxed text-slate-900">
+                  {generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)}
+                </div>
+              )}
+
+              {waLead && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    onClick={() =>
+                      sendWhatsApp(
+                        waLead,
+                        generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)
+                      )
+                    }
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-4 w-4" /> Send on WhatsApp & Log
+                  </button>
+                  <button
+                    onClick={() => {
+                      navigator.clipboard.writeText(
+                        generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)
+                      );
+                      showToast("Message copied!");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Copy Text
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className={`rounded-2xl border p-6 lg:col-span-5 ${surface}`}>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700">
+                Stage 3 · Cloud API Ready
+              </span>
+              <h3 className="mt-3 text-lg font-extrabold">Automated Drip Sequence</h3>
+              <p className={`mt-1 text-xs ${muted}`}>
+                Toggle rules that fire automatically once your Meta WhatsApp Cloud API token is connected.
+              </p>
+
+              <div className="mt-5 space-y-3">
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/50 p-4">
+                  <div>
+                    <p className="text-sm font-bold">5-Second Auto Welcome</p>
+                    <p className={`text-xs ${muted}`}>Fires on new IndiaMART / FB / Form leads</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.whatsappAutoWelcome}
+                    onChange={(e) =>
+                      setWhatsappSettings({ whatsappAutoWelcome: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-emerald-600"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/50 p-4">
+                  <div>
+                    <p className="text-sm font-bold">Day 1 / Day 3 / Day 7 Drip</p>
+                    <p className={`text-xs ${muted}`}>Auto-nudge unclosed leads politely</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.whatsappDripEnabled}
+                    onChange={(e) =>
+                      setWhatsappSettings({ whatsappDripEnabled: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-emerald-600"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: LIVE TRACKABLE QUOTATIONS */}
+        {tab === "quotes" && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold">Smart Trackable Quotations</h2>
+                <p className={`text-xs ${muted}`}>
+                  Open any quote link in a new tab — come back here and watch the view counter jump live!
+                </p>
+              </div>
+              <button
+                onClick={() => setQuoteOpen(true)}
+                className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white"
+              >
+                <Plus className="h-4 w-4" /> Create Quotation
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {state.quotations.map((q) => {
+                const sub = q.items.reduce((s, i) => s + i.qty * i.rate, 0);
+                const grand = Math.round(sub * (1 + q.gstPercent / 100));
+                return (
+                  <div key={q.id} className={`rounded-2xl border p-5 ${surface}`}>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-xs font-bold text-indigo-600">#{q.quoteNumber}</p>
+                        <h3 className="mt-0.5 text-base font-bold">{q.customerName}</h3>
+                        <p className={`text-xs ${muted}`}>{q.customerCompany}</p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                          q.status === "Approved"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : q.views > 0
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {q.status === "Approved" ? "Approved ✓" : `${q.views} views`}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 border-y border-slate-200/30 py-3">
+                      <p className="text-2xl font-extrabold">{formatINR(grand)}</p>
+                      <p className={`text-[11px] ${muted}`}>
+                        Incl. {q.gstPercent}% GST ·{" "}
+                        {q.lastViewedAt ? `Opened ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-2">
+                      <Link
+                        href={`/quote/${q.id}`}
+                        target="_blank"
+                        className="brand-bg inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" /> Open Live Quote
+                      </Link>
+                      <button
+                        onClick={() => {
+                          const url = `${window.location.origin}/quote/${q.id}`;
+                          navigator.clipboard.writeText(url);
+                          showToast("Live quotation link copied!");
+                        }}
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 6: LEAD CAPTURE & INTEGRATIONS */}
+        {tab === "integrations" && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className={`rounded-2xl border p-6 ${surface}`}>
+              <h2 className="text-lg font-extrabold">Zero-Code Lead Capture Form</h2>
+              <p className={`mt-1 text-xs ${muted}`}>
+                Put this link on your website, Instagram bio, or ads. Every submission lands in CRM with duplicate blocking & auto-assignment.
+              </p>
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-800">
+                <span className="flex-1 truncate">
+                  {auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
+                </span>
+                <Link
+                  href={auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
+                  target="_blank"
+                  className="brand-bg rounded-lg px-3 py-1.5 font-sans font-semibold text-white"
+                >
+                  Open Form ↗
+                </Link>
+              </div>
+
+              <label className="mt-5 flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/50 p-4">
+                <div>
+                  <p className="text-sm font-bold">Round-Robin Auto Assign</p>
+                  <p className={`text-xs ${muted}`}>
+                    Distributes incoming leads evenly across {state.team.length} reps
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={state.roundRobinEnabled}
+                  onChange={(e) => setRoundRobinEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-indigo-600"
+                />
+              </label>
+            </div>
+
+            <div className={`rounded-2xl border p-6 ${surface}`}>
+              <h2 className="text-lg font-extrabold">IndiaMART / Facebook Ads Webhook</h2>
+              <p className={`mt-1 text-xs ${muted}`}>
+                Test instant lead capture right now by simulating an incoming IndiaMART enquiry.
+              </p>
+              <div className="mt-4 rounded-xl bg-slate-950 p-3 font-mono text-[11px] text-emerald-400">
+                POST /api/webhooks/leads?source=indiamart
+              </div>
+              <button
+                onClick={simulateIndiaMartLead}
+                className="brand-bg mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg"
+              >
+                <Sparkles className="h-4 w-4" /> Simulate Incoming IndiaMART Lead
+              </button>
+              <p className={`mt-3 text-[11px] ${muted}`}>
+                (Stage 2–3 connects your live Supabase endpoint & Meta/IndiaMART API keys.)
+              </p>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* LEAD DETAIL DRAWER */}
+      {selectedLead && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
+          <div
+            className={`flex h-full w-full max-w-md flex-col border-l p-6 shadow-2xl ${surface}`}
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase text-indigo-600">
+                  {selectedLead.source} · {computeLeadScore(selectedLead).tier} (
+                  {computeLeadScore(selectedLead).score})
+                </p>
+                <h3 className="mt-1 text-2xl font-extrabold">{selectedLead.name}</h3>
+                <p className={`text-xs ${muted}`}>
+                  {selectedLead.company} {selectedLead.city ? `· ${selectedLead.city}` : ""}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedLeadId(null)}
+                className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 flex-1 space-y-4 overflow-y-auto pr-1 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={`tel:${selectedLead.phone}`}
+                  className="brand-bg flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold text-white"
+                >
+                  <Phone className="h-4 w-4" /> Call {selectedLead.phone}
+                </a>
+                <button
+                  onClick={() =>
+                    sendWhatsApp(
+                      selectedLead,
+                      generateWhatsAppReply(selectedLead, "polite", "hinglish", state.brand.brandName)
+                    )
+                  }
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 font-semibold text-white"
+                >
+                  <MessageCircle className="h-4 w-4" /> WhatsApp
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={muted}>Stage</label>
+                  <select
+                    value={selectedLead.stage}
+                    onChange={(e) =>
+                      updateLead(
+                        selectedLead.id,
+                        { stage: e.target.value as LeadStage },
+                        `Moved to ${e.target.value}`,
+                        "stage"
+                      )
+                    }
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
+                      dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    {LEAD_STAGES.map((st) => (
+                      <option key={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={muted}>Assigned To</label>
+                  <select
+                    value={selectedLead.assignedTo}
+                    onChange={(e) =>
+                      updateLead(
+                        selectedLead.id,
+                        { assignedTo: e.target.value },
+                        `Reassigned to ${e.target.value}`,
+                        "system"
+                      )
+                    }
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
+                      dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    {state.team.map((m) => (
+                      <option key={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className={muted}>Next Follow-up</label>
+                <input
+                  type="datetime-local"
+                  value={selectedLead.nextFollowUp}
+                  onChange={(e) =>
+                    updateLead(
+                      selectedLead.id,
+                      { nextFollowUp: e.target.value },
+                      `Updated follow-up date`,
+                      "system"
+                    )
+                  }
+                  className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
+                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                  }`}
+                />
+              </div>
+
+              <button
+                onClick={() => setQuoteOpen(true)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 py-2.5 font-bold text-indigo-700"
+              >
+                <FileText className="h-4 w-4" /> Create Trackable GST Quote
+              </button>
+
+              {/* Add Note */}
+              <div className="flex gap-2">
+                <input
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="Add a call note..."
+                  className={`flex-1 rounded-lg border px-3 py-2 ${
+                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
+                  }`}
+                />
+                <button
+                  onClick={() => {
+                    if (!noteInput.trim()) return;
+                    addLeadActivity(selectedLead.id, "note", noteInput.trim());
+                    setNoteInput("");
+                  }}
+                  className="rounded-lg bg-slate-900 px-3 py-2 font-semibold text-white"
+                >
+                  Log
+                </button>
+              </div>
+
+              {/* Timeline */}
+              <div>
+                <p className="mb-2 font-bold uppercase tracking-wider text-slate-400">
+                  Activity Timeline
+                </p>
+                <div className="space-y-2">
+                  {selectedLead.activities.map((a) => (
+                    <div
+                      key={a.id}
+                      className={`rounded-xl border p-2.5 ${
+                        dark ? "border-slate-800 bg-slate-950" : "border-slate-100 bg-slate-50"
+                      }`}
+                    >
+                      <p className="font-medium">{a.text}</p>
+                      <p className={`mt-0.5 text-[10px] ${muted}`}>{formatDateTime(a.at)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-slate-200/30 pt-3">
+              <button
+                onClick={() => {
+                  deleteLead(selectedLead.id);
+                  setSelectedLeadId(null);
+                  showToast("Lead removed");
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:underline"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete Lead
+              </button>
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
+                <Check className="h-3.5 w-3.5" /> Auto-saved
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADD LEAD MODAL */}
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl">
+            <button
+              onClick={() => setAddOpen(false)}
+              className="absolute right-4 top-4 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 className="text-xl font-extrabold">Add New Lead</h3>
+            <p className="text-xs text-slate-500">Duplicate phone numbers are blocked automatically.</p>
+            <form onSubmit={handleAddLeadSubmit} className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Full Name *"
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+                <input
+                  required
+                  value={newPhone}
+                  onChange={(e) => setNewPhone(e.target.value)}
+                  placeholder="Phone (10 digits) *"
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  value={newCompany}
+                  onChange={(e) => setNewCompany(e.target.value)}
+                  placeholder="Company"
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+                <input
+                  value={newCity}
+                  onChange={(e) => setNewCity(e.target.value)}
+                  placeholder="City"
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  value={newValue}
+                  onChange={(e) => setNewValue(Number(e.target.value))}
+                  placeholder="Deal ₹"
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
+                <select
+                  value={newSource}
+                  onChange={(e) => setNewSource(e.target.value as LeadSource)}
+                  className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs"
+                >
+                  <option>Manual</option>
+                  <option>IndiaMART</option>
+                  <option>Facebook Ads</option>
+                  <option>WhatsApp</option>
+                  <option>Website Form</option>
+                </select>
+                <select
+                  value={newStage}
+                  onChange={(e) => setNewStage(e.target.value as LeadStage)}
+                  className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs"
+                >
+                  {LEAD_STAGES.map((st) => (
+                    <option key={st}>{st}</option>
+                  ))}
+                </select>
+              </div>
+              <input
+                type="datetime-local"
+                value={newFollowUp}
+                onChange={(e) => setNewFollowUp(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                placeholder="Notes..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+              />
+              <button
+                type="submit"
+                className="brand-bg w-full rounded-xl py-3 text-sm font-semibold text-white"
+              >
+                Save & Auto-Assign Lead
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <VoiceLeadModal
+        open={voiceOpen}
+        onClose={() => setVoiceOpen(false)}
+        onSave={(data) => {
+          const res = addLead(data);
+          if (!res.added && res.duplicate) {
+            showToast(`Duplicate blocked! Already exists: ${res.duplicate.name}`);
+          } else {
+            showToast(`🎤 Voice lead saved & assigned to ${res.lead?.assignedTo}!`);
+          }
+        }}
+      />
+
+      <QuoteModal
+        open={quoteOpen}
+        onClose={() => setQuoteOpen(false)}
+        leads={state.leads}
+        defaultLeadId={selectedLead?.id}
+        onCreate={(data) => {
+          const q = createQuotation(data);
+          showToast(`Trackable Quote #${q.quoteNumber} created!`);
+          setTab("quotes");
+        }}
+      />
+    </div>
+  );
+}

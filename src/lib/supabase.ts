@@ -1,21 +1,30 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+const DEFAULT_SUPABASE_URL = "https://jldvzwgjmqfqgrmhhkzr.supabase.co";
+const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_pkpiEzdMaHYfYTwR0mfrbQ_d8wvPwPI";
+
 export const OWNER_EMAIL = (
   process.env.NEXT_PUBLIC_OWNER_EMAIL || "scaleupgrowthofficial@gmail.com"
 )
   .trim()
   .toLowerCase();
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const rawEnvUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+const rawEnvKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+
+const supabaseUrl =
+  rawEnvUrl.startsWith("https://") && !rawEnvUrl.includes("your-project")
+    ? rawEnvUrl
+    : DEFAULT_SUPABASE_URL;
+
+const supabaseAnonKey =
+  rawEnvKey.length >= 40 && !rawEnvKey.includes("your-publishable")
+    ? rawEnvKey
+    : DEFAULT_SUPABASE_PUBLISHABLE_KEY;
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    supabaseUrl &&
-      supabaseAnonKey &&
-      supabaseUrl.startsWith("https://") &&
-      !supabaseUrl.includes("your-project")
-  );
+  return Boolean(supabaseUrl && supabaseAnonKey);
 }
 
 let cachedClient: SupabaseClient | null = null;

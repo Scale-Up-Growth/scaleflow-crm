@@ -442,3 +442,14 @@ end;
 $$;
 
 grant execute on function public.submit_public_lead(uuid, text, text, text, text, integer, text) to anon, authenticated;
+
+-- 12. Explicit Role Table Grants (Required for Supabase 2026 default privileges)
+grant usage on schema public to anon, authenticated;
+grant select on public.site_config to anon, authenticated;
+grant insert, update, delete on public.site_config to authenticated;
+grant insert on public.inbound_enquiries to anon, authenticated;
+grant select, update, delete on public.inbound_enquiries to authenticated;
+grant select, insert, update, delete on public.saas_customers to authenticated;
+grant select, insert, update, delete on public.workspaces to authenticated;
+grant select, insert, update, delete on public.leads to authenticated;
+grant select, insert, update, delete on public.quotations to authenticated;

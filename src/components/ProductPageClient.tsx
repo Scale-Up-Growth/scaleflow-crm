@@ -61,6 +61,8 @@ export function ProductPageClient({ productId }: { productId: string }) {
                       ? "/attendance-app"
                       : product.id === "hrm"
                       ? "/hrm-app"
+                      : product.id === "restaurant-software"
+                      ? "/restaurant-app"
                       : "/app"
                   }
                   className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition"

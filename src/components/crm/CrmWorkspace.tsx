@@ -529,6 +529,14 @@ export function CrmWorkspace() {
             HRM &amp; Tasks ↗
           </Link>
           <Link
+            href="/restaurant-app"
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              dark ? "text-rose-300 hover:bg-slate-800" : "text-rose-700 hover:bg-rose-50"
+            }`}
+          >
+            Restaurant ↗
+          </Link>
+          <Link
             href="/admin"
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
               dark ? "text-emerald-400 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"

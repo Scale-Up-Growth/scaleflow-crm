@@ -139,6 +139,9 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
     } else if (def.id === "hrm" && (saved.status === "coming_soon" || saved.status === "early_access")) {
       // Auto-activate HRM & Team Tasks Live Now (unless owner hid it)
       result.push({ ...def, status: "live" });
+    } else if (def.id === "restaurant-software" && (saved.status === "early_access" || saved.status === "coming_soon")) {
+      // Auto-activate Restaurant AI & POS Live Now (unless owner hid it)
+      result.push({ ...def, status: "live" });
     } else {
       result.push(saved);
     }

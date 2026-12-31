@@ -484,6 +484,14 @@ export function AttendanceWorkspace() {
             >
               HRM &amp; Tasks ↗
             </Link>
+            <Link
+              href="/restaurant-app"
+              className={`hidden rounded-lg border px-2.5 py-1.5 text-xs font-semibold xl:inline-flex ${
+                dark ? "border-slate-700 text-slate-200" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              Restaurant ↗
+            </Link>
             <button
               onClick={() => setDark((d) => !d)}
               className={`rounded-lg border p-2 ${

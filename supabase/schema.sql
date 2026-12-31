@@ -548,3 +548,33 @@ create policy "hrm_workspaces_owner_all"
   );
 
 grant select, insert, update, delete on public.hrm_workspaces to authenticated;
+
+-- 17. Restaurant AI & POS Workspace Data (Optional Cloud Sync)
+create table if not exists public.restaurant_workspaces (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
+alter table public.restaurant_workspaces enable row level security;
+
+drop policy if exists "restaurant_workspaces_owner_all" on public.restaurant_workspaces;
+create policy "restaurant_workspaces_owner_all"
+  on public.restaurant_workspaces for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  );
+
+grant select, insert, update, delete on public.restaurant_workspaces to authenticated;

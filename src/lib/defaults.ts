@@ -359,26 +359,34 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     shortTitle: "Restaurant AI",
     tagline: "Fast GST billing, QR menu, KOT, and repeat customer WhatsApp.",
     description:
-      "Built for cafes, cloud kitchens, and fine-dine restaurants to speed up table turnover, automate kitchen orders, and bring diners back automatically on WhatsApp.",
-    status: "early_access",
+      "Fast GST billing, visual table map with Table Shift & Split Bill, 0% commission QR self-ordering, live KDS, dynamic UPI bill QR, raw stock & wastage log, Udhaar Khata, and anti-theft Galla Match.",
+    status: "live",
     icon: "restaurant",
-    badgeText: "Early Access",
+    badgeText: "Live Now",
     features: [
       {
-        title: "Smart QR Table Ordering",
-        desc: "Guests scan, browse visually, and place orders directly to your kitchen screen or printer.",
+        title: "Lightning POS, Table Shift & Split Bill",
+        desc: "Visual table map, Dine-In/Takeaway/Delivery, Indian KOT tags (Jain, Less Spicy), smart upsells & 1-tap Table Shift.",
       },
       {
-        title: "Lightning GST Billing & KOT",
-        desc: "Split bills, dine-in/takeaway/delivery tags, and one-tap thermal printing.",
+        title: "0% Commission Table QR & Delivery Menu",
+        desc: "Direct customer self-ordering synced live with Kitchen Display + 1-tap Sold Out toggle across POS & QR.",
       },
       {
-        title: "WhatsApp Loyalty & Offers",
-        desc: "Automatically send birthday treats and slow-day coupons to past diners.",
+        title: "Zero-Hardware Kitchen Display (KDS)",
+        desc: "Run live KOT orders on any phone/tablet with bold customization alerts — save ₹15,000+ on printers.",
       },
       {
-        title: "Owner Live Profit Pulse",
-        desc: "See today's top dishes, wastage flags, and live cash vs UPI collection on phone.",
+        title: "Dynamic UPI Bill QR + Review Shield",
+        desc: "Printable GST bills with exact-amount UPI QR (0% gateway fee), WhatsApp digital bills & Google 5★ review routing.",
+      },
+      {
+        title: "Raw Stock, Wastage & Waitlist Alerts",
+        desc: "Track low stock, daily food wastage ₹ loss, and weekend waitlists with 1-tap WhatsApp 'Table Ready!' alerts.",
+      },
+      {
+        title: "Udhaar Khata & Anti-Theft Galla Match",
+        desc: "Regular credit tab with UPI reminders, discount audit flags, cash drawer reconciliation & 11 PM closing digest.",
       },
     ],
     useCases: [

@@ -96,6 +96,7 @@ export function AttendanceWorkspace() {
   const [kioskMode, setKioskMode] = useState<"in" | "out">("in");
   const [kioskPin, setKioskPin] = useState("");
   const [kioskBanner, setKioskBanner] = useState<BannerState | null>(null);
+  const kioskBannerRef = useRef<HTMLDivElement | null>(null);
 
   // Leave form
   const [lvEmpId, setLvEmpId] = useState("emp-1");
@@ -387,6 +388,9 @@ export function AttendanceWorkspace() {
       }
     }
     setKioskPin("");
+    setTimeout(() => {
+      kioskBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 30);
   };
 
   const exportPayrollCsv = () => {
@@ -562,12 +566,16 @@ export function AttendanceWorkspace() {
               <div className={`col-span-2 rounded-2xl border p-4 sm:p-5 lg:col-span-1 ${surface}`}>
                 <p className={`text-[11px] font-semibold uppercase ${muted}`}>Pending Leaves</p>
                 <p className="mt-1.5 text-2xl font-extrabold">{pendingLeaves.length}</p>
-                <button
-                  onClick={() => setTab("leaves")}
-                  className="brand-text mt-1 text-xs font-bold hover:underline"
-                >
-                  Approve now →
-                </button>
+                {pendingLeaves.length > 0 ? (
+                  <button
+                    onClick={() => setTab("leaves")}
+                    className="brand-text mt-1 text-xs font-bold hover:underline"
+                  >
+                    Approve now →
+                  </button>
+                ) : (
+                  <p className="mt-1 text-xs font-semibold text-emerald-600">All clear ✓</p>
+                )}
               </div>
             </div>
 
@@ -623,13 +631,17 @@ export function AttendanceWorkspace() {
                             </p>
                             <p className={`text-[11px] ${muted}`} suppressHydrationWarning>
                               {rec ? (
-                                <>
-                                  {rec.punchInAt ? `In: ${getIstTimeHHMM(rec.punchInAt)}` : ""}
-                                  {rec.punchOutAt ? ` · Out: ${getIstTimeHHMM(rec.punchOutAt)}` : ""}
-                                  {rec.mode ? ` · ${rec.mode}` : ""}
-                                  {rec.distanceMeters !== null ? ` (${rec.distanceMeters}m)` : ""}
-                                  {rec.fieldClientNote ? ` · 📍 ${rec.fieldClientNote}` : ""}
-                                </>
+                                rec.punchInAt ? (
+                                  <>
+                                    {`In: ${getIstTimeHHMM(rec.punchInAt)}`}
+                                    {rec.punchOutAt ? ` · Out: ${getIstTimeHHMM(rec.punchOutAt)}` : ""}
+                                    {rec.mode ? ` · ${rec.mode}` : ""}
+                                    {rec.distanceMeters !== null ? ` (${rec.distanceMeters}m)` : ""}
+                                    {rec.fieldClientNote ? ` · 📍 ${rec.fieldClientNote}` : ""}
+                                  </>
+                                ) : (
+                                  <>{rec.locationNote || rec.status}</>
+                                )
                               ) : (
                                 <>Waiting for check-in · PIN: {emp.pin}</>
                               )}
@@ -741,7 +753,7 @@ export function AttendanceWorkspace() {
         {/* TAB 2: LIVE SELFIE + GPS PUNCH-IN */}
         {tab === "punch" && (
           <div className="mx-auto max-w-2xl space-y-4">
-            <div ref={punchBannerRef}>
+            <div ref={punchBannerRef} className="scroll-mt-32">
               {punchBanner && (
                 <div
                   className={`rounded-3xl border-2 p-5 text-center shadow-xl ${
@@ -942,6 +954,7 @@ export function AttendanceWorkspace() {
         {/* TAB 3: RECEPTION KIOSK MODE */}
         {tab === "kiosk" && (
           <div className="mx-auto max-w-md space-y-4">
+            <div ref={kioskBannerRef} className="scroll-mt-32">
             {kioskBanner && (
               <div
                 className={`rounded-3xl border-2 p-5 text-center shadow-xl ${
@@ -961,6 +974,7 @@ export function AttendanceWorkspace() {
                 </p>
               </div>
             )}
+            </div>
 
             <div className={`rounded-3xl border p-6 text-center shadow-xl ${surface}`}>
               <p className={`text-[11px] font-bold uppercase tracking-widest ${muted}`}>
@@ -1282,7 +1296,7 @@ export function AttendanceWorkspace() {
               {payrollList.map((p) => {
                 const slipUrl = `${origin || "https://scaleflow-crm-kappa.vercel.app"}/salary-slip/${p.employee.id}`;
                 return (
-                  <div key={p.employee.id} className={`rounded-2xl border p-5 ${surface}`}>
+                  <div key={p.employee.id} className={`flex flex-col rounded-2xl border p-5 ${surface}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
@@ -1338,7 +1352,7 @@ export function AttendanceWorkspace() {
                       </div>
                     )}
 
-                    <div className="mt-4 flex gap-2">
+                    <div className="mt-auto flex gap-2 pt-4">
                       <Link
                         href={`/salary-slip/${p.employee.id}`}
                         target="_blank"

@@ -25,6 +25,11 @@ export function PublicPassClient({ id }: { id: string }) {
     );
   }
 
+  const pending =
+    pass.paymentStatus === "Unsettled"
+      ? Math.max(0, (pass.totalAmount || 0) - (pass.advancePaid || 0))
+      : 0;
+
   return (
     <div className="obsidian-grid flex min-h-screen items-center justify-center bg-slate-950 px-4 py-10">
       <div className="print-container w-full max-w-sm overflow-hidden rounded-3xl border border-white/15 bg-white text-slate-900 shadow-2xl">
@@ -63,8 +68,21 @@ export function PublicPassClient({ id }: { id: string }) {
             <QrCodeCanvas value={pass.code} size={200} downloadName={`pass-${pass.code}`} />
           </div>
 
+          {pending > 0 ? (
+            <div className="mt-4 w-full rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950">
+              Advance Paid: ₹{(pass.advancePaid || 0).toLocaleString("en-IN")} ·{" "}
+              <span className="text-rose-700">
+                Balance Payable at Entry: ₹{pending.toLocaleString("en-IN")}
+              </span>
+            </div>
+          ) : (pass.totalAmount || 0) > 0 ? (
+            <div className="mt-4 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
+              Paid in Full ✓
+            </div>
+          ) : null}
+
           <div
-            className={`mt-5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold ${
+            className={`mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold ${
               pass.status === "Checked In"
                 ? "bg-emerald-50 text-emerald-700"
                 : pass.status === "Checked Out"

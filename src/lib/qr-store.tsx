@@ -71,6 +71,9 @@ export const DEFAULT_QR_STATE: QrAppState = {
       checkedOutAt: null,
       scanCount: 0,
       createdAt: relTime(12),
+      paymentStatus: "Paid",
+      totalAmount: 5000,
+      advancePaid: 5000,
     },
     {
       id: "pass-2",
@@ -86,6 +89,9 @@ export const DEFAULT_QR_STATE: QrAppState = {
       checkedOutAt: null,
       scanCount: 1,
       createdAt: relTime(24),
+      paymentStatus: "Paid",
+      totalAmount: 4000,
+      advancePaid: 4000,
     },
     {
       id: "pass-3",
@@ -101,6 +107,9 @@ export const DEFAULT_QR_STATE: QrAppState = {
       checkedOutAt: null,
       scanCount: 0,
       createdAt: relTime(8),
+      paymentStatus: "Unsettled",
+      totalAmount: 8000,
+      advancePaid: 3000,
     },
     {
       id: "pass-4",
@@ -116,6 +125,9 @@ export const DEFAULT_QR_STATE: QrAppState = {
       checkedOutAt: null,
       scanCount: 0,
       createdAt: relTime(5),
+      paymentStatus: "Paid",
+      totalAmount: 1500,
+      advancePaid: 1500,
     },
   ],
   hotelBookings: [
@@ -224,15 +236,32 @@ export const DEFAULT_QR_STATE: QrAppState = {
   ],
 };
 
+export interface ScanOptions {
+  forceReentry?: boolean;
+  collectPayment?: boolean;
+  allowUnsettled?: boolean;
+}
+
 interface QrStoreContextValue {
   qr: QrAppState;
   qrHydrated: boolean;
   createEvent: (evt: Omit<QrEvent, "id">) => QrEvent;
   setActiveEventId: (id: string) => void;
   createPass: (data: Omit<QrPass, "id" | "code" | "status" | "checkedInAt" | "checkedOutAt" | "scanCount" | "createdAt">) => QrPass;
-  bulkCreatePasses: (eventId: string, rows: Array<{ guestName: string; phone: string; tier: PassTier; guestsCount: number }>) => number;
+  bulkCreatePasses: (
+    eventId: string,
+    rows: Array<{
+      guestName: string;
+      phone: string;
+      tier: PassTier;
+      guestsCount: number;
+      totalAmount?: number;
+      advancePaid?: number;
+    }>
+  ) => number;
   deletePass: (id: string) => void;
-  scanPassCode: (rawCode: string, mode: "checkin" | "checkout", forceReentry?: boolean) => ScanOutcome;
+  settlePassPayment: (passId: string) => void;
+  scanPassCode: (rawCode: string, mode: "checkin" | "checkout", options?: ScanOptions) => ScanOutcome;
   addHotelBooking: (data: Omit<HotelBooking, "id" | "code" | "requests" | "createdAt">) => HotelBooking;
   updateHotelBooking: (id: string, patch: Partial<HotelBooking>) => void;
   addHotelRequest: (bookingIdOrRoom: string, text: string, isCheckout?: boolean) => boolean;
@@ -251,6 +280,16 @@ function uid(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function hydratePasses(passes?: QrPass[]): QrPass[] | undefined {
+  if (!Array.isArray(passes)) return undefined;
+  return passes.map((p) => ({
+    ...p,
+    paymentStatus: p.paymentStatus || "Paid",
+    totalAmount: p.totalAmount ?? 0,
+    advancePaid: p.advancePaid ?? 0,
+  }));
+}
+
 export function QrStoreProvider({ children }: { children: React.ReactNode }) {
   const { auth } = useAppStore();
   const [qr, setQr] = useState<QrAppState>(DEFAULT_QR_STATE);
@@ -262,7 +301,11 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
       const raw = window.localStorage.getItem(QR_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<QrAppState>;
-        setQr((prev) => ({ ...prev, ...parsed }));
+        setQr((prev) => ({
+          ...prev,
+          ...parsed,
+          passes: hydratePasses(parsed.passes) || prev.passes,
+        }));
       }
     } catch {
       // keep defaults
@@ -281,7 +324,12 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
       .maybeSingle()
       .then(({ data, error }) => {
         if (!error && data?.data) {
-          setQr((prev) => ({ ...prev, ...(data.data as Partial<QrAppState>) }));
+          const remote = data.data as Partial<QrAppState>;
+          setQr((prev) => ({
+            ...prev,
+            ...remote,
+            passes: hydratePasses(remote.passes) || prev.passes,
+          }));
         }
       });
   }, [auth.workspaceId, auth.cloudStatus]);
@@ -350,8 +398,14 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
           : data.tier === "Staff"
           ? "STF"
           : "GEN";
+      const totalAmount = Math.max(0, Number(data.totalAmount) || 0);
+      const advancePaid = Math.max(0, Math.min(totalAmount || Number.MAX_SAFE_INTEGER, Number(data.advancePaid) || 0));
+      const paymentStatus = data.paymentStatus || "Paid";
       const created: QrPass = {
         ...data,
+        paymentStatus,
+        totalAmount,
+        advancePaid: paymentStatus === "Paid" && totalAmount > 0 ? totalAmount : advancePaid,
         id: uid("pass"),
         code: makeCode(prefix),
         status: "Pending",
@@ -369,7 +423,14 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
   const bulkCreatePasses = useCallback(
     (
       eventId: string,
-      rows: Array<{ guestName: string; phone: string; tier: PassTier; guestsCount: number }>
+      rows: Array<{
+        guestName: string;
+        phone: string;
+        tier: PassTier;
+        guestsCount: number;
+        totalAmount?: number;
+        advancePaid?: number;
+      }>
     ) => {
       const now = new Date().toISOString();
       const created: QrPass[] = rows
@@ -377,6 +438,12 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
         .map((r) => {
           const prefix =
             r.tier === "VIP" ? "VIP" : r.tier === "Couple" ? "CPL" : r.tier === "Family" ? "FAM" : "GEN";
+          const totalAmount = Math.max(0, Number(r.totalAmount) || 0);
+          const hasAdvanceCol = r.advancePaid !== undefined && Number.isFinite(Number(r.advancePaid));
+          const advancePaid = hasAdvanceCol
+            ? Math.max(0, Math.min(totalAmount || Number.MAX_SAFE_INTEGER, Number(r.advancePaid) || 0))
+            : totalAmount;
+          const isUnsettled = totalAmount > 0 && advancePaid < totalAmount;
           return {
             id: uid("pass"),
             code: makeCode(prefix),
@@ -391,6 +458,9 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
             checkedOutAt: null,
             scanCount: 0,
             createdAt: now,
+            paymentStatus: isUnsettled ? "Unsettled" : "Paid",
+            totalAmount,
+            advancePaid,
           };
         });
       setQr((prev) => ({ ...prev, passes: [...created, ...prev.passes] }));
@@ -403,8 +473,33 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
     setQr((prev) => ({ ...prev, passes: prev.passes.filter((p) => p.id !== id) }));
   }, []);
 
+  const settlePassPayment = useCallback((passId: string) => {
+    setQr((prev) => {
+      const target = prev.passes.find((p) => p.id === passId);
+      if (!target) return prev;
+      const pending = Math.max(0, (target.totalAmount || 0) - (target.advancePaid || 0));
+      const log: ScanLog = {
+        id: uid("log"),
+        code: target.code,
+        guestName: target.guestName,
+        result: "verified",
+        message: `Payment Settled (₹${pending.toLocaleString("en-IN")} received) — Marked Paid`,
+        at: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        passes: prev.passes.map((p) =>
+          p.id === passId
+            ? { ...p, paymentStatus: "Paid", advancePaid: p.totalAmount || 0 }
+            : p
+        ),
+        scanLogs: [log, ...prev.scanLogs].slice(0, 50),
+      };
+    });
+  }, []);
+
   const scanPassCode = useCallback(
-    (rawCode: string, mode: "checkin" | "checkout", forceReentry = false): ScanOutcome => {
+    (rawCode: string, mode: "checkin" | "checkout", options?: ScanOptions): ScanOutcome => {
       const cleaned = rawCode.trim().toUpperCase();
       // Support full URLs like https://.../pass/pass-1 or codes like VIP-7K4M9P
       const passMatch = qr.passes.find(
@@ -453,7 +548,7 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Check-in mode: anti-duplicate protection!
-      if (passMatch.status === "Checked In" && !forceReentry) {
+      if (passMatch.status === "Checked In" && !options?.forceReentry && !options?.collectPayment) {
         const t = passMatch.checkedInAt
           ? new Date(passMatch.checkedInAt).toLocaleTimeString("en-IN", {
               hour: "numeric",
@@ -473,13 +568,45 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
         return { result: "duplicate", message: msg, pass: passMatch };
       }
 
+      // Unsettled / pending balance check at gate!
+      const pending =
+        passMatch.paymentStatus === "Unsettled"
+          ? Math.max(0, (passMatch.totalAmount || 0) - (passMatch.advancePaid || 0))
+          : 0;
+
+      if (pending > 0 && !options?.collectPayment && !options?.allowUnsettled) {
+        const msg = `PAYMENT PENDING: ₹${pending.toLocaleString("en-IN")} balance due at gate!`;
+        const log: ScanLog = {
+          id: uid("log"),
+          code: passMatch.code,
+          guestName: passMatch.guestName,
+          result: "payment_pending",
+          message: `${msg} (Adv paid: ₹${(passMatch.advancePaid || 0).toLocaleString("en-IN")})`,
+          at: now,
+        };
+        setQr((prev) => ({ ...prev, scanLogs: [log, ...prev.scanLogs].slice(0, 50) }));
+        return {
+          result: "payment_pending",
+          message: msg,
+          pass: passMatch,
+          pendingAmount: pending,
+        };
+      }
+
+      const settled = Boolean(options?.collectPayment && pending > 0);
       const updated: QrPass = {
         ...passMatch,
+        paymentStatus: settled ? "Paid" : passMatch.paymentStatus || "Paid",
+        advancePaid: settled ? passMatch.totalAmount || 0 : passMatch.advancePaid ?? 0,
         status: "Checked In",
         checkedInAt: now,
         scanCount: passMatch.scanCount + 1,
       };
-      const msg = forceReentry
+      const msg = settled
+        ? `Collected ₹${pending.toLocaleString("en-IN")} balance & Checked In · ${passMatch.tier} (${passMatch.guestsCount} guests)`
+        : options?.allowUnsettled && pending > 0
+        ? `Checked In with ₹${pending.toLocaleString("en-IN")} balance still pending · ${passMatch.tier} (${passMatch.guestsCount} guests)`
+        : options?.forceReentry
         ? `VIP Re-Entry Approved · ${passMatch.tier} (${passMatch.guestsCount} guests)`
         : `VERIFIED — Welcome ${passMatch.guestName} · ${passMatch.tier} (${passMatch.guestsCount} guests)`;
       const log: ScanLog = {
@@ -632,6 +759,7 @@ export function QrStoreProvider({ children }: { children: React.ReactNode }) {
         createPass,
         bulkCreatePasses,
         deletePass,
+        settlePassPayment,
         scanPassCode,
         addHotelBooking,
         updateHotelBooking,

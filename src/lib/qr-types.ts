@@ -30,6 +30,9 @@ export interface QrPass {
   checkedOutAt: string | null;
   scanCount: number;
   createdAt: string;
+  paymentStatus?: "Paid" | "Unsettled";
+  totalAmount?: number;
+  advancePaid?: number;
 }
 
 export interface HotelGuestRequest {
@@ -88,7 +91,7 @@ export interface ScanLog {
   id: string;
   code: string;
   guestName: string;
-  result: "verified" | "duplicate" | "checked_out" | "invalid";
+  result: "verified" | "duplicate" | "checked_out" | "invalid" | "payment_pending";
   message: string;
   at: string;
 }
@@ -104,7 +107,8 @@ export interface QrAppState {
 }
 
 export interface ScanOutcome {
-  result: "verified" | "duplicate" | "checked_out" | "invalid";
+  result: "verified" | "duplicate" | "checked_out" | "invalid" | "payment_pending";
   message: string;
   pass?: QrPass;
+  pendingAmount?: number;
 }

@@ -2,6 +2,7 @@ import {
   Building2,
   MessageCircle,
   QrCode,
+  ScanFace,
   SearchCheck,
   TrendingUp,
   Users,
@@ -23,6 +24,8 @@ export function ProductIcon({
       return <MessageCircle className={className} />;
     case "qr":
       return <QrCode className={className} />;
+    case "attendance":
+      return <ScanFace className={className} />;
     case "hrm":
       return <Users className={className} />;
     case "restaurant":

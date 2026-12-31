@@ -121,12 +121,26 @@ function isMissingTableError(err: { code?: string; message?: string } | null): b
 }
 
 function mergeProducts(loaded: ProductItem[]): ProductItem[] {
-  const map = new Map(loaded.map((p) => [p.id, p]));
-  const merged = loaded.slice();
+  const savedMap = new Map(loaded.map((p) => [p.id, p]));
+  const result: ProductItem[] = [];
   for (const def of DEFAULT_APP_STATE.products) {
-    if (!map.has(def.id)) merged.push(def);
+    const saved = savedMap.get(def.id);
+    if (!saved) {
+      result.push(def);
+    } else if (def.id === "qr-checkin" && saved.name === "QR Check-In & Attendance") {
+      // Refresh split QR Check-In copy while keeping owner's saved visibility status
+      result.push({ ...def, status: saved.status });
+    } else {
+      result.push(saved);
+    }
   }
-  return merged;
+  // Preserve any custom extra products added outside defaults
+  for (const s of loaded) {
+    if (!DEFAULT_APP_STATE.products.some((d) => d.id === s.id)) {
+      result.push(s);
+    }
+  }
+  return result;
 }
 
 function mergePlans(loaded: PricingPlan[]): PricingPlan[] {

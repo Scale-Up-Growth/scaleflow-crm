@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ACCENT_THEMES, DEFAULT_APP_STATE, getPresetLeads } from "./defaults";
+import { ACCENT_THEMES, DEFAULT_APP_STATE, DEFAULT_META_ADS_CONFIG, getPresetLeads } from "./defaults";
 import { normalizePhone } from "./helpers";
 import { getSupabaseClient, isSupabaseConfigured, OWNER_EMAIL } from "./supabase";
 import type {
@@ -15,6 +15,9 @@ import type {
   IndustryPreset,
   Lead,
   LeadActivity,
+  LeadStage,
+  MetaAdsConfig,
+  MetaCapiLog,
   PricingPlan,
   ProductItem,
   ProductStatus,
@@ -104,6 +107,9 @@ interface AppStoreContextValue {
   addTeamMember: (name: string, role: string) => void;
   removeTeamMember: (id: string) => void;
   setMonthlyTarget: (amount: number) => void;
+  updateMetaAdsConfig: (patch: Partial<MetaAdsConfig>) => void;
+  sendMetaCapiSignal: (lead: Lead, stageOverride?: LeadStage) => Promise<MetaCapiLog | null>;
+  clearMetaLogs: () => void;
   resetDemoData: () => void;
 }
 
@@ -271,6 +277,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             ? mergeProducts(parsed.products)
             : prev.products,
           plans: Array.isArray(parsed.plans) ? mergePlans(parsed.plans) : prev.plans,
+          metaAds: { ...DEFAULT_META_ADS_CONFIG, ...(parsed.metaAds || {}) },
+          metaLogs: Array.isArray(parsed.metaLogs) ? parsed.metaLogs : [],
         }));
       }
     } catch {
@@ -831,8 +839,63 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       if (sb && auth.workspaceId && auth.cloudStatus === "connected" && updatedLead) {
         void sb.from("leads").upsert(leadToRow(updatedLead, auth.workspaceId));
       }
+
+      // Auto-send Meta CAPI signal when lead stage moves to a mapped event!
+      const cfg = state.metaAds || DEFAULT_META_ADS_CONFIG;
+      if (
+        updatedLead &&
+        patch.stage &&
+        cfg.enabled &&
+        cfg.autoSyncOnStageChange &&
+        cfg.stageEventMap?.[patch.stage]
+      ) {
+        const targetLead = updatedLead as Lead;
+        const evName = cfg.stageEventMap[patch.stage]!;
+        void fetch("/api/meta/capi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pixelId: cfg.pixelId,
+            accessToken: cfg.accessToken,
+            testEventCode: cfg.testEventCode,
+            eventName: evName,
+            stage: patch.stage,
+            leadId: targetLead.id,
+            metaLeadId: targetLead.metaLeadId,
+            name: targetLead.name,
+            phone: targetLead.phone,
+            email: targetLead.email,
+            value: targetLead.value,
+            crmName: state.brand.brandName + " CRM",
+          }),
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            const log: MetaCapiLog = {
+              id: makeId("mcapi"),
+              leadId: targetLead.id,
+              leadName: targetLead.name,
+              stage: patch.stage!,
+              eventName: evName,
+              value: targetLead.value,
+              mode: res.mode === "live" ? "live" : "sandbox",
+              status: res.ok ? "sent" : "error",
+              message: String(res.message || "Signal processed"),
+              hashedPhonePreview: String(res.hashedPhonePreview || "none"),
+              at: new Date().toISOString(),
+            };
+            setState((prev) => ({
+              ...prev,
+              metaLogs: [log, ...(prev.metaLogs || [])].slice(0, 30),
+              leads: prev.leads.map((l) =>
+                l.id === targetLead.id ? { ...l, metaLastSignal: `${evName} (${log.mode})` } : l
+              ),
+            }));
+          })
+          .catch(() => undefined);
+      }
     },
-    [auth.workspaceId, auth.cloudStatus]
+    [auth.workspaceId, auth.cloudStatus, state.metaAds, state.brand.brandName]
   );
 
   const deleteLead = useCallback(
@@ -1286,6 +1349,79 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, monthlyTarget: Math.max(0, Math.round(amount) || 0) }));
   }, []);
 
+  const updateMetaAdsConfig = useCallback((patch: Partial<MetaAdsConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      metaAds: {
+        ...DEFAULT_META_ADS_CONFIG,
+        ...(prev.metaAds || {}),
+        ...patch,
+        stageEventMap: {
+          ...DEFAULT_META_ADS_CONFIG.stageEventMap,
+          ...(prev.metaAds?.stageEventMap || {}),
+          ...(patch.stageEventMap || {}),
+        },
+      },
+    }));
+  }, []);
+
+  const sendMetaCapiSignal = useCallback(
+    async (lead: Lead, stageOverride?: LeadStage): Promise<MetaCapiLog | null> => {
+      const cfg = state.metaAds || DEFAULT_META_ADS_CONFIG;
+      const stage = stageOverride || lead.stage;
+      const eventName = cfg.stageEventMap?.[stage] || "QualifiedLead";
+      try {
+        const res = await fetch("/api/meta/capi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pixelId: cfg.pixelId,
+            accessToken: cfg.accessToken,
+            testEventCode: cfg.testEventCode,
+            eventName,
+            stage,
+            leadId: lead.id,
+            metaLeadId: lead.metaLeadId,
+            name: lead.name,
+            phone: lead.phone,
+            email: lead.email,
+            value: lead.value,
+            crmName: state.brand.brandName + " CRM",
+          }),
+        });
+        const data = await res.json();
+        const log: MetaCapiLog = {
+          id: makeId("mcapi"),
+          leadId: lead.id,
+          leadName: lead.name,
+          stage,
+          eventName,
+          value: lead.value,
+          mode: data.mode === "live" ? "live" : "sandbox",
+          status: data.ok ? "sent" : "error",
+          message: String(data.message || "Signal processed"),
+          hashedPhonePreview: String(data.hashedPhonePreview || "none"),
+          at: new Date().toISOString(),
+        };
+        setState((prev) => ({
+          ...prev,
+          metaLogs: [log, ...(prev.metaLogs || [])].slice(0, 30),
+          leads: prev.leads.map((l) =>
+            l.id === lead.id ? { ...l, metaLastSignal: `${eventName} (${log.mode})` } : l
+          ),
+        }));
+        return log;
+      } catch {
+        return null;
+      }
+    },
+    [state.metaAds, state.brand.brandName]
+  );
+
+  const clearMetaLogs = useCallback(() => {
+    setState((prev) => ({ ...prev, metaLogs: [] }));
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState(DEFAULT_APP_STATE);
     try {
@@ -1331,6 +1467,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         addTeamMember,
         removeTeamMember,
         setMonthlyTarget,
+        updateMetaAdsConfig,
+        sendMetaCapiSignal,
+        clearMetaLogs,
         resetDemoData,
       }}
     >

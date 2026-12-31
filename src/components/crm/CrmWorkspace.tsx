@@ -91,6 +91,9 @@ export function CrmWorkspace() {
     addTeamMember,
     removeTeamMember,
     setMonthlyTarget,
+    updateMetaAdsConfig,
+    sendMetaCapiSignal,
+    clearMetaLogs,
   } = useAppStore();
 
   const [tab, setTab] = useState<WorkspaceTab>("dashboard");
@@ -334,6 +337,33 @@ export function CrmWorkspace() {
     });
     if (res.added && res.lead) {
       showToast(`⚡ IndiaMART lead captured & assigned to ${res.lead.assignedTo}!`);
+    }
+  };
+
+  const simulateMetaAdLead = () => {
+    const names = [
+      { name: "Rohan Verma", company: "Verma Interiors", city: "Jaipur", phone: `98290${Math.floor(10000 + Math.random() * 89999)}`, value: 240000, campaign: "Jaipur Interior Lead Form" },
+      { name: "Anjali Nair", company: "Nair Wellness Clinic", city: "Pune", phone: `98810${Math.floor(10000 + Math.random() * 89999)}`, value: 185000, campaign: "Clinic Growth Meta Ad" },
+      { name: "Karan Mehta", company: "Mehta Real Estate", city: "Ahmedabad", phone: `98250${Math.floor(10000 + Math.random() * 89999)}`, value: 520000, campaign: "3BHK Luxury Lead Form" },
+    ];
+    const pick = names[Math.floor(Math.random() * names.length)];
+    const metaLeadId = `ml_${Math.floor(100000000 + Math.random() * 899999999)}`;
+    const res = addLead({
+      name: pick.name,
+      company: pick.company,
+      phone: pick.phone,
+      email: `${pick.name.split(" ")[0].toLowerCase()}@example.in`,
+      city: pick.city,
+      source: "Facebook Ads",
+      stage: "New Lead",
+      value: pick.value,
+      nextFollowUp: new Date().toISOString().slice(0, 16),
+      notes: `Captured from Meta Lead Ads — Campaign: ${pick.campaign} (Lead ID: ${metaLeadId})`,
+      metaLeadId,
+      metaCampaign: pick.campaign,
+    });
+    if (res.added && res.lead) {
+      showToast(`Meta Ad Lead captured & assigned to ${res.lead.assignedTo}! Move to Demo/Won to train Meta AI.`);
     }
   };
 
@@ -1660,60 +1690,267 @@ export function CrmWorkspace() {
           </div>
         )}
 
-        {/* TAB 7: LEAD CAPTURE & INTEGRATIONS */}
+        {/* TAB 7: LEAD CAPTURE & 2-WAY META ADS / CAPI */}
         {tab === "integrations" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className={`rounded-2xl border p-6 ${surface}`}>
-              <h2 className="text-lg font-extrabold">Zero-Code Lead Capture Form</h2>
-              <p className={`mt-1 text-xs ${muted}`}>
-                Put this link on your website, Instagram bio, or ads. Every submission lands in CRM with duplicate blocking & auto-assignment.
-              </p>
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
-                <span className="flex-1 truncate">
-                  {auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
-                </span>
-                <Link
-                  href={auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
-                  target="_blank"
-                  className="brand-bg rounded-lg px-3 py-1.5 font-sans font-semibold text-white"
-                >
-                  Open Form ↗
-                </Link>
-              </div>
-
-              <label className="mt-5 flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/50 p-4">
+          <div className="space-y-6">
+            {/* 2-Way Meta Ads & Conversions API (CAPI for CRM) */}
+            <div className={`rounded-3xl border-2 border-indigo-200 p-6 shadow-sm ${surface}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold">Round-Robin Auto Assign</p>
-                  <p className={`text-xs ${muted}`}>
-                    Distributes incoming leads evenly across {state.team.length} reps
+                  <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+                    2-Way Closed-Loop AI · Better Lead Quality
+                  </span>
+                  <h2 className="mt-1.5 text-xl font-extrabold">
+                    Meta Ads Lead Sync + Conversions API (CAPI)
+                  </h2>
+                  <p className={`mt-1 text-xs ${muted}`}>
+                    Meta Lead Ads seedha CRM mein aayengi — aur jab aapka staff stage update karega (Demo, Quote, Won), CRM Meta ko SHA-256 signal bhejega taaki Meta sirf quality buyers target kare!
                   </p>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={state.roundRobinEnabled}
-                  onChange={(e) => setRoundRobinEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-indigo-600"
-                />
-              </label>
+                <button
+                  onClick={simulateMetaAdLead}
+                  className="brand-bg inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-lg"
+                >
+                  <Sparkles className="h-4 w-4" /> Simulate Incoming Meta Ad Lead
+                </button>
+              </div>
+
+              {/* 3-Step Visual Loop */}
+              <div className="mt-4 grid grid-cols-1 gap-2.5 text-xs md:grid-cols-3">
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-3.5 text-indigo-950">
+                  <p className="font-extrabold">1. Meta Ad → CRM (Instant)</p>
+                  <p className="mt-0.5 text-[11px] text-indigo-800">Facebook/Instagram lead form 1 second mein CRM mein auto-assign hoti hai.</p>
+                </div>
+                <div className="rounded-2xl border border-amber-100 bg-amber-50/70 p-3.5 text-amber-950">
+                  <p className="font-extrabold">2. Staff Updates Stage</p>
+                  <p className="mt-0.5 text-[11px] text-amber-800">Team lead ko Contacted, Demo (Qualified), Quote, ya Won mark karti hai.</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-emerald-950">
+                  <p className="font-extrabold">3. CRM → Meta CAPI Signal</p>
+                  <p className="mt-0.5 text-[11px] text-emerald-800">Meta algorithm samajhta hai kaun asli buyer hai → CPL kam, quality high!</p>
+                </div>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {/* Inbound Webhook + Credentials */}
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className={`mb-1 block font-bold ${muted}`}>
+                      Meta Lead Ads Webhook URL (Paste in Meta App / Zapier / Pabbly)
+                    </label>
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-950 px-3 py-2 font-mono text-[11px] text-emerald-400">
+                      <span className="flex-1 truncate">
+                        /api/webhooks/meta-leads{auth.workspaceId ? `?w=${auth.workspaceId}` : ""}
+                      </span>
+                      <button
+                        onClick={() => {
+                          const full = `${window.location.origin}/api/webhooks/meta-leads${
+                            auth.workspaceId ? `?w=${auth.workspaceId}` : ""
+                          }`;
+                          navigator.clipboard.writeText(full);
+                          showToast("Meta Webhook URL copied!");
+                        }}
+                        className="rounded bg-white/10 px-2 py-1 font-sans text-[10px] font-bold text-white"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className={`mb-1 block font-bold ${muted}`}>Meta Dataset / Pixel ID</label>
+                      <input
+                        value={state.metaAds?.pixelId || ""}
+                        onChange={(e) => updateMetaAdsConfig({ pixelId: e.target.value })}
+                        placeholder="e.g. 123456789012345"
+                        className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`}
+                      />
+                    </div>
+                    <div>
+                      <label className={`mb-1 block font-bold ${muted}`}>Test Event Code (Optional)</label>
+                      <input
+                        value={state.metaAds?.testEventCode || ""}
+                        onChange={(e) => updateMetaAdsConfig({ testEventCode: e.target.value })}
+                        placeholder="e.g. TEST48219"
+                        className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={`mb-1 block font-bold ${muted}`}>Conversions API Access Token</label>
+                      <input
+                        type="password"
+                        value={state.metaAds?.accessToken || ""}
+                        onChange={(e) => updateMetaAdsConfig({ accessToken: e.target.value })}
+                        placeholder="EAA... (Stored safely in your browser/workspace)"
+                        className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={`mb-1 block font-bold ${muted}`}>Webhook Verify Token</label>
+                      <input
+                        value={state.metaAds?.verifyToken || "scaleflow_meta_verify_2026"}
+                        onChange={(e) => updateMetaAdsConfig({ verifyToken: e.target.value })}
+                        className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`}
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-slate-900">
+                    <div>
+                      <p className="font-bold">Auto-Send CAPI Signal on Stage Change</p>
+                      <p className="text-[11px] text-slate-600">
+                        {state.metaAds?.pixelId && state.metaAds?.accessToken
+                          ? "● LIVE mode — sends directly to Meta Graph API v21.0"
+                          : "● Sandbox mode — logs SHA-256 preview (add Pixel ID + Token to go live)"}
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={state.metaAds?.autoSyncOnStageChange ?? true}
+                      onChange={(e) => updateMetaAdsConfig({ autoSyncOnStageChange: e.target.checked })}
+                      className="h-4 w-4 accent-indigo-600"
+                    />
+                  </label>
+                </div>
+
+                {/* Stage Event Mapping + Live Log */}
+                <div className="space-y-4 text-xs">
+                  <div>
+                    <p className="mb-2 font-extrabold">CRM Stage → Meta Conversion Event Mapping</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(["Contacted", "Demo", "Quotation Sent", "Negotiation", "Won"] as LeadStage[]).map(
+                        (st) => (
+                          <div
+                            key={st}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 px-3 py-2"
+                          >
+                            <span className="font-bold">{st}</span>
+                            <select
+                              value={state.metaAds?.stageEventMap?.[st] || ""}
+                              onChange={(e) =>
+                                updateMetaAdsConfig({
+                                  stageEventMap: { [st]: e.target.value },
+                                })
+                              }
+                              className={`rounded-lg border px-2 py-1 text-[11px] font-semibold ${inputCls}`}
+                            >
+                              <option value="">Off</option>
+                              <option value="Contact">Contact</option>
+                              <option value="QualifiedLead">QualifiedLead</option>
+                              <option value="InitiateCheckout">InitiateCheckout</option>
+                              <option value="AddToCart">AddToCart</option>
+                              <option value="Purchase">Purchase</option>
+                              <option value="Lead">Lead</option>
+                            </select>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-2 flex items-center justify-between">
+                      <p className="font-extrabold">
+                        Live Meta CAPI Signal Log ({(state.metaLogs || []).length})
+                      </p>
+                      {(state.metaLogs || []).length > 0 && (
+                        <button
+                          onClick={clearMetaLogs}
+                          className="text-[11px] font-semibold text-rose-600 hover:underline"
+                        >
+                          Clear Log
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-52 space-y-2 overflow-y-auto">
+                      {(state.metaLogs || []).length === 0 ? (
+                        <p className={`rounded-xl border border-dashed border-slate-200 p-4 text-center text-[11px] ${muted}`}>
+                          Move any lead to <strong>Demo</strong> or <strong>Won</strong> in Pipeline to see the SHA-256 Meta CAPI signal appear here instantly!
+                        </p>
+                      ) : (
+                        (state.metaLogs || []).map((lg) => (
+                          <div
+                            key={lg.id}
+                            className={`rounded-xl border p-2.5 text-[11px] ${
+                              lg.status === "error"
+                                ? "border-rose-200 bg-rose-50 text-rose-900"
+                                : "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 font-bold">
+                              <span>
+                                {lg.leadName} → {lg.stage} ({lg.eventName})
+                              </span>
+                              <span className="rounded-full bg-white px-2 py-0.5 text-[9px] uppercase shadow-sm">
+                                {lg.mode}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[10px] opacity-80">
+                              ₹{lg.value.toLocaleString("en-IN")} · {lg.hashedPhonePreview}
+                            </p>
+                            <p className="mt-0.5 text-[10px] opacity-70" suppressHydrationWarning>
+                              {lg.message} · {formatDateTime(lg.at)}
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className={`rounded-2xl border p-6 ${surface}`}>
-              <h2 className="text-lg font-extrabold">IndiaMART / Facebook Ads Webhook</h2>
-              <p className={`mt-1 text-xs ${muted}`}>
-                Test instant lead capture right now by simulating an incoming IndiaMART enquiry.
-              </p>
-              <div className="mt-4 rounded-xl bg-slate-950 p-3 font-mono text-[11px] text-emerald-400">
-                POST /api/webhooks/leads?source=indiamart
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <div className={`rounded-2xl border p-6 ${surface}`}>
+                <h2 className="text-lg font-extrabold">Zero-Code Lead Capture Form</h2>
+                <p className={`mt-1 text-xs ${muted}`}>
+                  Put this link on your website, Instagram bio, or ads. Every submission lands in CRM with duplicate blocking &amp; auto-assignment.
+                </p>
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
+                  <span className="flex-1 truncate">
+                    {auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
+                  </span>
+                  <Link
+                    href={auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
+                    target="_blank"
+                    className="brand-bg rounded-lg px-3 py-1.5 font-sans font-semibold text-white"
+                  >
+                    Open Form ↗
+                  </Link>
+                </div>
+
+                <label className="mt-5 flex cursor-pointer items-center justify-between rounded-xl border border-slate-200/50 p-4">
+                  <div>
+                    <p className="text-sm font-bold">Round-Robin Auto Assign</p>
+                    <p className={`text-xs ${muted}`}>
+                      Distributes incoming leads evenly across {state.team.length} reps
+                    </p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={state.roundRobinEnabled}
+                    onChange={(e) => setRoundRobinEnabled(e.target.checked)}
+                    className="h-4 w-4 accent-indigo-600"
+                  />
+                </label>
               </div>
-              <button
-                onClick={simulateIndiaMartLead}
-                className="brand-bg mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg"
-              >
-                <Sparkles className="h-4 w-4" /> Simulate Incoming IndiaMART Lead
-              </button>
-              <p className={`mt-3 text-[11px] ${muted}`}>
-                (Stage 3 connects live IndiaMART, Facebook Ads & Meta WhatsApp Cloud API keys.)
-              </p>
+
+              <div className={`rounded-2xl border p-6 ${surface}`}>
+                <h2 className="text-lg font-extrabold">IndiaMART BuyLead Webhook</h2>
+                <p className={`mt-1 text-xs ${muted}`}>
+                  Test instant lead capture right now by simulating an incoming IndiaMART enquiry.
+                </p>
+                <div className="mt-4 rounded-xl bg-slate-950 p-3 font-mono text-[11px] text-emerald-400">
+                  POST /api/webhooks/leads?source=indiamart
+                </div>
+                <button
+                  onClick={simulateIndiaMartLead}
+                  className="brand-bg mt-4 inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-lg"
+                >
+                  <Sparkles className="h-4 w-4" /> Simulate Incoming IndiaMART Lead
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1775,6 +2012,33 @@ export function CrmWorkspace() {
                     {o}
                   </button>
                 ))}
+              </div>
+
+              {/* Meta CAPI Status & 1-Click Sync */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-[11px] text-indigo-950">
+                <div>
+                  <p className="font-bold">
+                    {selectedLead.metaCampaign
+                      ? `Meta Ad: ${selectedLead.metaCampaign}`
+                      : "Meta Conversions API (CAPI)"}
+                  </p>
+                  <p className="text-[10px] text-indigo-800">
+                    {selectedLead.metaLastSignal
+                      ? `Last Signal: ${selectedLead.metaLastSignal}`
+                      : "Send stage signal to train Meta AI"}
+                  </p>
+                </div>
+                <button
+                  onClick={async () => {
+                    const log = await sendMetaCapiSignal(selectedLead);
+                    if (log) {
+                      showToast(`Meta CAPI ${log.eventName} synced (${log.mode})!`);
+                    }
+                  }}
+                  className="brand-bg rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-white"
+                >
+                  Sync Meta
+                </button>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

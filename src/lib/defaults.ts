@@ -8,6 +8,7 @@ import type {
   InboundEnquiry,
   IndustryPreset,
   Lead,
+  MetaAdsConfig,
   PricingPlan,
   ProductItem,
   Quotation,
@@ -1633,6 +1634,22 @@ export const DEFAULT_BLOG_POSTS: BlogPost[] = [
   },
 ];
 
+export const DEFAULT_META_ADS_CONFIG: MetaAdsConfig = {
+  enabled: true,
+  pixelId: "",
+  accessToken: "",
+  verifyToken: "scaleflow_meta_verify_2026",
+  testEventCode: "",
+  autoSyncOnStageChange: true,
+  stageEventMap: {
+    Contacted: "Contact",
+    Demo: "QualifiedLead",
+    "Quotation Sent": "InitiateCheckout",
+    Negotiation: "AddToCart",
+    Won: "Purchase",
+  },
+};
+
 export const DEFAULT_APP_STATE: AppState = {
   brand: DEFAULT_BRAND,
   products: DEFAULT_PRODUCTS,
@@ -1650,4 +1667,6 @@ export const DEFAULT_APP_STATE: AppState = {
   whatsappAutoWelcome: true,
   whatsappDripEnabled: true,
   monthlyTarget: 1000000,
+  metaAds: DEFAULT_META_ADS_CONFIG,
+  metaLogs: [],
 };

@@ -106,6 +106,33 @@ export interface Lead {
   createdAt: string;
   lastActivityAt: string;
   activities: LeadActivity[];
+  metaLeadId?: string;
+  metaCampaign?: string;
+  metaLastSignal?: string;
+}
+
+export interface MetaAdsConfig {
+  enabled: boolean;
+  pixelId: string;
+  accessToken: string;
+  verifyToken: string;
+  testEventCode: string;
+  autoSyncOnStageChange: boolean;
+  stageEventMap: Partial<Record<LeadStage, string>>;
+}
+
+export interface MetaCapiLog {
+  id: string;
+  leadId: string;
+  leadName: string;
+  stage: LeadStage;
+  eventName: string;
+  value: number;
+  mode: "live" | "sandbox";
+  status: "sent" | "error";
+  message: string;
+  hashedPhonePreview: string;
+  at: string;
 }
 
 export interface QuoteItem {
@@ -197,4 +224,6 @@ export interface AppState {
   whatsappAutoWelcome: boolean;
   whatsappDripEnabled: boolean;
   monthlyTarget?: number;
+  metaAds?: MetaAdsConfig;
+  metaLogs?: MetaCapiLog[];
 }

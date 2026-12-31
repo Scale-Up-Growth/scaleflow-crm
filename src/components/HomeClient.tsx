@@ -124,7 +124,7 @@ export function HomeClient() {
                 <Check className="h-4 w-4 text-emerald-600" /> Unlimited Users Included
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-emerald-600" /> Starting {formatINR(state.plans[0]?.annualPrice || 14999)}/yr
+                <Check className="h-4 w-4 text-emerald-600" /> Starting {formatINR(Math.round((state.plans[0]?.annualPrice || 14999) / 12))}/mo (billed annually)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-emerald-600" /> GST Invoice Ready

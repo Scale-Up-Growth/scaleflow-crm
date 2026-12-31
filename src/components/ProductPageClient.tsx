@@ -137,13 +137,11 @@ export function ProductPageClient({ productId }: { productId: string }) {
               >
                 <p className="text-xs font-bold uppercase text-indigo-600">{pl.name}</p>
                 <p className="mt-2 text-3xl font-extrabold text-slate-950">
-                  {formatINR(pl.annualPrice)}
-                  <span className="text-xs font-medium text-slate-500"> / yr</span>
+                  {formatINR(Math.round(pl.annualPrice / 12))}
+                  <span className="text-xs font-medium text-slate-500"> / mo</span>
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {pl.annualOnly
-                    ? `≈ ${formatINR(Math.round(pl.annualPrice / 12))}/mo (+18% GST)`
-                    : `or ${formatINR(pl.monthlyPrice)}/mo (+18% GST)`}
+                  Billed annually ({formatINR(pl.annualPrice)}/yr + 18% GST) · Auto-Pay ready
                 </p>
                 <p className="mt-3 text-xs text-slate-600">{pl.tagline}</p>
               </div>

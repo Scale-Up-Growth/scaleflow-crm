@@ -7,6 +7,7 @@ export async function GET() {
     `Legal Entity: ${DEFAULT_BRAND.legalEntity}`,
     `Tagline: ${DEFAULT_BRAND.tagline}`,
     `Note: All prices exclude 18% GST. Valid GST invoices with ITC are issued on every purchase.`,
+    `Auto-Pay: Supports Credit Card & UPI Auto-Pay (Razorpay Subscriptions / RBI e-Mandate). Cancel anytime.`,
     "",
   ];
 
@@ -19,8 +20,8 @@ export async function GET() {
       lines.push(`### ${p.name}${p.highlighted ? " (Most Popular)" : ""}`);
       lines.push(
         p.annualOnly
-          ? `- Annual Only: ₹${p.annualPrice.toLocaleString("en-IN")}/year`
-          : `- Monthly: ₹${p.monthlyPrice.toLocaleString("en-IN")}/month | Annual: ₹${p.annualPrice.toLocaleString("en-IN")}/year`
+          ? `- ₹${Math.round(p.annualPrice / 12).toLocaleString("en-IN")}/month (billed annually at ₹${p.annualPrice.toLocaleString("en-IN")}/year)`
+          : `- ₹${Math.round(p.annualPrice / 12).toLocaleString("en-IN")}/month (billed annually at ₹${p.annualPrice.toLocaleString("en-IN")}/year) | Or ₹${p.monthlyPrice.toLocaleString("en-IN")}/month billed monthly`
       );
       for (const f of p.features) {
         lines.push(`  - ${f}`);

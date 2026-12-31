@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, FileText, Sparkles, Tag } from "lucide-react";
+import { Check, CreditCard, FileText, Sparkles, Tag } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { PRODUCT_CATEGORIES } from "@/lib/defaults";
 import { formatINR } from "@/lib/helpers";
@@ -170,6 +170,10 @@ export function PricingClient() {
               Monthly
             </button>
           </div>
+          <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-600">
+            <CreditCard className="h-3.5 w-3.5 text-indigo-600" />
+            Pay via Credit Card or UPI Auto-Pay (RBI e-Mandate) — auto-renews effortlessly, cancel anytime.
+          </p>
 
           {/* Coupon Box */}
           <form
@@ -233,6 +237,8 @@ export function PricingClient() {
             const showAnnual = billing === "annual" || plan.annualOnly;
             const rawPrice = showAnnual ? plan.annualPrice : plan.monthlyPrice;
             const finalPrice = discountedPrice(rawPrice);
+            const heroPrice = showAnnual ? Math.round(finalPrice / 12) : finalPrice;
+            const heroRaw = showAnnual ? Math.round(rawPrice / 12) : rawPrice;
             const annualSavings =
               !plan.annualOnly && plan.monthlyPrice > 0
                 ? plan.monthlyPrice * 12 - plan.annualPrice
@@ -273,23 +279,24 @@ export function PricingClient() {
                   <div className="flex items-baseline gap-2">
                     {activeCoupon && (
                       <span className="text-lg font-semibold text-slate-400 line-through">
-                        {formatINR(rawPrice)}
+                        {formatINR(heroRaw)}
                       </span>
                     )}
                     <span className="text-4xl font-extrabold tracking-tight text-slate-950">
-                      {formatINR(finalPrice)}
+                      {formatINR(heroPrice)}
                     </span>
-                    <span className="text-sm font-medium text-slate-500">
-                      {showAnnual ? "/ year" : "/ month"}
-                    </span>
+                    <span className="text-sm font-medium text-slate-500">/ month</span>
                   </div>
-                  <p className="mt-1.5 text-xs font-medium text-slate-500">
+                  <p className="mt-1.5 text-xs font-semibold text-slate-600">
                     {showAnnual
-                      ? `≈ ${formatINR(Math.round(finalPrice / 12))}/month · +18% GST`
-                      : `Billed monthly · +18% GST`}
+                      ? `Billed annually (${formatINR(finalPrice)}/yr + 18% GST)`
+                      : `Billed monthly (${formatINR(finalPrice)}/mo + 18% GST)`}
+                  </p>
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-700">
+                    <CreditCard className="h-3 w-3" /> Credit Card &amp; UPI Auto-Pay Ready
                   </p>
                   {showAnnual && annualSavings > 0 && (
-                    <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                    <p className="mt-2 flex items-center gap-1 text-xs font-bold text-emerald-700">
                       <Sparkles className="h-3.5 w-3.5" /> Save {formatINR(annualSavings)} (
                       {savingsPct}%) vs monthly
                     </p>

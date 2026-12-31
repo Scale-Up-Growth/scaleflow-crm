@@ -513,6 +513,14 @@ export function CrmWorkspace() {
             QR Check-In ↗
           </Link>
           <Link
+            href="/attendance-app"
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              dark ? "text-emerald-300 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"
+            }`}
+          >
+            Attendance ↗
+          </Link>
+          <Link
             href="/admin"
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
               dark ? "text-emerald-400 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"

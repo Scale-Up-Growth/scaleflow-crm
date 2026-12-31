@@ -133,6 +133,9 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
     } else if (def.id === "qr-checkin" && (saved.name === "QR Check-In & Attendance" || saved.status === "early_access")) {
       // Refresh split QR Check-In copy & auto-activate Live Now (unless owner hid it)
       result.push({ ...def, status: saved.status === "hidden" ? "hidden" : "live" });
+    } else if (def.id === "attendance" && saved.status === "early_access") {
+      // Auto-activate Smart Attendance & Leave Live Now (unless owner hid it)
+      result.push({ ...def, status: "live" });
     } else {
       result.push(saved);
     }

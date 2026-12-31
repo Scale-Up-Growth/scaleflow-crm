@@ -251,9 +251,9 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     tagline: "Selfie + GPS geo-fenced attendance, shifts, leaves & salary slips.",
     description:
       "Replace paper registers and expensive biometric machines. Built for Indian offices, factories, retail stores, and field teams with live selfie + GPS geo-fencing, leave approvals, and 1-click payroll.",
-    status: "early_access",
+    status: "live",
     icon: "attendance",
-    badgeText: "Early Access",
+    badgeText: "Live Now",
     features: [
       {
         title: "Live Selfie & GPS Geo-Fencing",

@@ -488,3 +488,33 @@ create policy "qr_workspaces_owner_all"
   );
 
 grant select, insert, update, delete on public.qr_workspaces to authenticated;
+
+-- 15. Smart Attendance & Leave Workspace Data (Optional Cloud Sync)
+create table if not exists public.attendance_workspaces (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
+alter table public.attendance_workspaces enable row level security;
+
+drop policy if exists "attendance_workspaces_owner_all" on public.attendance_workspaces;
+create policy "attendance_workspaces_owner_all"
+  on public.attendance_workspaces for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  );
+
+grant select, insert, update, delete on public.attendance_workspaces to authenticated;

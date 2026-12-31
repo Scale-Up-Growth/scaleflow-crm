@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AppStoreProvider } from "@/lib/store";
 import { QrStoreProvider } from "@/lib/qr-store";
+import { AttendanceStoreProvider } from "@/lib/attendance-store";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -32,7 +33,9 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen antialiased">
         <AppStoreProvider>
-          <QrStoreProvider>{children}</QrStoreProvider>
+          <QrStoreProvider>
+            <AttendanceStoreProvider>{children}</AttendanceStoreProvider>
+          </QrStoreProvider>
         </AppStoreProvider>
       </body>
     </html>

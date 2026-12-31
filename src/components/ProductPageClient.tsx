@@ -54,7 +54,13 @@ export function ProductPageClient({ productId }: { productId: string }) {
             {isLive ? (
               <>
                 <Link
-                  href={product.id === "qr-checkin" ? "/qr-app" : "/app"}
+                  href={
+                    product.id === "qr-checkin"
+                      ? "/qr-app"
+                      : product.id === "attendance"
+                      ? "/attendance-app"
+                      : "/app"
+                  }
                   className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition"
                 >
                   Open Live Workspace <ArrowUpRight className="h-4 w-4" />

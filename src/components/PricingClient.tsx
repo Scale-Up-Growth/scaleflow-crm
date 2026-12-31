@@ -308,7 +308,13 @@ export function PricingClient() {
                   </button>
                   {activeProduct?.status === "live" && (
                     <Link
-                      href={activeProduct.id === "qr-checkin" ? "/qr-app" : "/app"}
+                      href={
+                        activeProduct.id === "qr-checkin"
+                          ? "/qr-app"
+                          : activeProduct.id === "attendance"
+                          ? "/attendance-app"
+                          : "/app"
+                      }
                       className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Test Live App First →

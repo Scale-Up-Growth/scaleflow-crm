@@ -313,6 +313,8 @@ export function PricingClient() {
                           ? "/qr-app"
                           : activeProduct.id === "attendance"
                           ? "/attendance-app"
+                          : activeProduct.id === "hrm"
+                          ? "/hrm-app"
                           : "/app"
                       }
                       className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"

@@ -3,6 +3,7 @@ import "./globals.css";
 import { AppStoreProvider } from "@/lib/store";
 import { QrStoreProvider } from "@/lib/qr-store";
 import { AttendanceStoreProvider } from "@/lib/attendance-store";
+import { HrmStoreProvider } from "@/lib/hrm-store";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -34,7 +35,9 @@ export default function RootLayout({
       <body className="min-h-screen antialiased">
         <AppStoreProvider>
           <QrStoreProvider>
-            <AttendanceStoreProvider>{children}</AttendanceStoreProvider>
+            <AttendanceStoreProvider>
+              <HrmStoreProvider>{children}</HrmStoreProvider>
+            </AttendanceStoreProvider>
           </QrStoreProvider>
         </AppStoreProvider>
       </body>

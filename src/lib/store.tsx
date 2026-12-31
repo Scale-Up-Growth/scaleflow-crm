@@ -136,6 +136,9 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
     } else if (def.id === "attendance" && saved.status === "early_access") {
       // Auto-activate Smart Attendance & Leave Live Now (unless owner hid it)
       result.push({ ...def, status: "live" });
+    } else if (def.id === "hrm" && (saved.status === "coming_soon" || saved.status === "early_access")) {
+      // Auto-activate HRM & Team Tasks Live Now (unless owner hid it)
+      result.push({ ...def, status: "live" });
     } else {
       result.push(saved);
     }

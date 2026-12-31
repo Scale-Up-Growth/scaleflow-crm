@@ -521,6 +521,14 @@ export function CrmWorkspace() {
             Attendance ↗
           </Link>
           <Link
+            href="/hrm-app"
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              dark ? "text-amber-300 hover:bg-slate-800" : "text-amber-700 hover:bg-amber-50"
+            }`}
+          >
+            HRM &amp; Tasks ↗
+          </Link>
+          <Link
             href="/admin"
             className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
               dark ? "text-emerald-400 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"

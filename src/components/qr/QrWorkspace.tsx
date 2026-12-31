@@ -276,6 +276,14 @@ export function QrWorkspace() {
             >
               Attendance ↗
             </Link>
+            <Link
+              href="/hrm-app"
+              className={`hidden rounded-lg border px-3 py-1.5 text-xs font-semibold lg:inline-flex ${
+                dark ? "border-slate-700 text-slate-200" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              HRM &amp; Tasks ↗
+            </Link>
             <button
               onClick={() => setDark((d) => !d)}
               className={`rounded-lg border p-2 ${

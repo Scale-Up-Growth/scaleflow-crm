@@ -59,6 +59,8 @@ export function ProductPageClient({ productId }: { productId: string }) {
                       ? "/qr-app"
                       : product.id === "attendance"
                       ? "/attendance-app"
+                      : product.id === "hrm"
+                      ? "/hrm-app"
                       : "/app"
                   }
                   className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition"

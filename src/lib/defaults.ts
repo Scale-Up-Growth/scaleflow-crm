@@ -307,26 +307,34 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     shortTitle: "HRM & Tasks",
     tagline: "Run daily tasks, leaves, and accountability from one calm screen.",
     description:
-      "Lightweight Indian HRM and task delegation designed for growing teams — no bloated enterprise setup, no per-worker payroll trap.",
-    status: "coming_soon",
+      "WhatsApp-first task delegation, Hinglish Voice-to-Task, recurring checklists, live employee accountability scoreboard, 1-click HR letters PDF, asset vault & expense claims — zero enterprise bloat.",
+    status: "live",
     icon: "hrm",
-    badgeText: "Coming Soon",
+    badgeText: "Live Now",
     features: [
       {
-        title: "Voice Task Delegation",
-        desc: "Assign recurring or one-time tasks with WhatsApp reminders until completed.",
+        title: "Hinglish Voice-to-Task Delegation",
+        desc: "Speak naturally in Hindi/Hinglish — task, assignee, deadline & priority auto-fill with 1-click WhatsApp alerts.",
       },
       {
-        title: "Leave & Shift Approvals",
-        desc: "One-tap WhatsApp or app approvals for casual leaves, WFH, and shift swaps.",
+        title: "Recurring Daily / Weekly / Monthly Checklists",
+        desc: "Automate cash tallies, stock audits, and utility reminders so staff never forget routine SOPs.",
       },
       {
-        title: "Employee Vault & Onboarding",
-        desc: "Store offer letters, KYC documents, and joining checklists cleanly in one place.",
+        title: "Live Accountability Scoreboard (0–100%)",
+        desc: "See who completes tasks on time and who has overdue bottlenecks without building Excel reports.",
       },
       {
-        title: "Payroll-Ready Summary",
-        desc: "Monthly present/absent/overtime counts ready to hand straight to your accountant.",
+        title: "1-Click Printable HR Letters PDF",
+        desc: "Generate branded Offer, Appointment, Experience & Warning letters in 10 seconds and share on WhatsApp.",
+      },
+      {
+        title: "Company Asset & Exit Handover Tracker",
+        desc: "Track laptops, phones, SIMs & bikes alongside KYC onboarding checklists so nothing gets lost on exit.",
+      },
+      {
+        title: "Staff Expense & Travel Claims",
+        desc: "1-tap Approve/Reject for field fuel, client meals & office supply reimbursements.",
       },
     ],
     useCases: [

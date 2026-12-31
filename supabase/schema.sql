@@ -91,6 +91,7 @@ create table if not exists public.saas_customers (
   city text default '',
   gstin text default '',
   plan_id text default 'growth',
+  product_ids jsonb not null default '["sales-crm"]'::jsonb,
   billing_cycle text default 'annual',
   amount_paid integer default 0,
   status text default 'Trial',
@@ -453,3 +454,7 @@ grant select, insert, update, delete on public.saas_customers to authenticated;
 grant select, insert, update, delete on public.workspaces to authenticated;
 grant select, insert, update, delete on public.leads to authenticated;
 grant select, insert, update, delete on public.quotations to authenticated;
+
+-- 13. Additive Migrations for Existing Databases
+alter table public.saas_customers
+  add column if not exists product_ids jsonb not null default '["sales-crm"]'::jsonb;

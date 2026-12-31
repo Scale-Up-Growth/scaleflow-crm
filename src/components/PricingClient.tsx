@@ -2,15 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Tag, FileText, Sparkles } from "lucide-react";
+import { Check, FileText, Sparkles, Tag } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { WaitlistModal } from "./WaitlistModal";
+import { ProductIcon } from "./ProductIcon";
 
 export function PricingClient() {
   const { state } = useAppStore();
+  const visibleProducts = state.products.filter((p) => p.status !== "hidden");
+  const [selectedProductId, setSelectedProductId] = useState(
+    visibleProducts[0]?.id || "sales-crm"
+  );
   const [billing, setBilling] = useState<"annual" | "monthly">("annual");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
@@ -18,9 +23,18 @@ export function PricingClient() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPlanName, setSelectedPlanName] = useState("Growth AI");
 
+  const activeProduct =
+    visibleProducts.find((p) => p.id === selectedProductId) || visibleProducts[0];
+  const productPlans = state.plans.filter(
+    (pl) => (pl.productId || "sales-crm") === activeProduct?.id
+  );
+
   const activeCoupon = appliedCouponCode
     ? state.coupons.find(
-        (c) => c.active && c.code.toUpperCase() === appliedCouponCode.toUpperCase()
+        (c) =>
+          c.active &&
+          c.code.toUpperCase() === appliedCouponCode.toUpperCase() &&
+          (!c.productId || c.productId === "all" || c.productId === activeProduct?.id)
       )
     : undefined;
 
@@ -32,6 +46,14 @@ export function PricingClient() {
     if (!match) {
       setAppliedCouponCode(null);
       setCouponMsg("Invalid or expired coupon code.");
+      return;
+    }
+    if (match.productId && match.productId !== "all" && match.productId !== activeProduct?.id) {
+      const targetProd = state.products.find((p) => p.id === match.productId);
+      setAppliedCouponCode(null);
+      setCouponMsg(
+        `${match.code} is only valid for ${targetProd?.shortTitle || "another product"}.`
+      );
       return;
     }
     setAppliedCouponCode(match.code);
@@ -54,22 +76,57 @@ export function PricingClient() {
     <div className="min-h-screen bg-[var(--bg-canvas)] text-slate-900">
       <SiteHeader />
 
-      <section className="grid-backdrop border-b border-slate-200 bg-white py-16">
-        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+      <section className="grid-backdrop border-b border-slate-200 bg-white py-14">
+        <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
           <p className="brand-text text-xs font-bold uppercase tracking-widest">
-            Transparent Flat Pricing
+            Transparent Per-Product Pricing
           </p>
           <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">
-            Unlimited users. Zero per-seat surprises.
+            Pay only for the software you need.
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-base text-slate-600">
-            One predictable workspace fee covers your entire sales team. Every price below is
-            mathematically honest — annual plans always save you money. (18% GST extra with valid
-            ITC invoice from {state.brand.legalEntity}.)
+            Every product has its own honest flat INR pricing with zero per-seat surprises.
+            (18% GST extra with valid ITC invoice from {state.brand.legalEntity}.)
           </p>
 
-          {/* Toggle */}
-          <div className="mt-8 inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1">
+          {/* Product Selector Pills */}
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+            {visibleProducts.map((p) => {
+              const selected = p.id === activeProduct?.id;
+              return (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    setSelectedProductId(p.id);
+                    setAppliedCouponCode(null);
+                    setCouponMsg(null);
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
+                    selected
+                      ? "brand-bg border-transparent text-white shadow-md shadow-indigo-500/20"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <ProductIcon icon={p.icon} className="h-3.5 w-3.5" />
+                  <span>{p.shortTitle}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                      selected
+                        ? "bg-white/20 text-white"
+                        : p.status === "live"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {p.status === "live" ? "Live" : "Soon"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Annual / Monthly Toggle */}
+          <div className="mt-6 inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-1">
             <button
               onClick={() => setBilling("annual")}
               className={`rounded-lg px-5 py-2 text-sm font-semibold transition ${
@@ -98,7 +155,7 @@ export function PricingClient() {
           {/* Coupon Box */}
           <form
             onSubmit={applyCoupon}
-            className="mx-auto mt-6 flex max-w-md flex-col items-center gap-2 sm:flex-row"
+            className="mx-auto mt-5 flex max-w-md flex-col items-center gap-2 sm:flex-row"
           >
             <div className="relative w-full">
               <Tag className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -129,9 +186,31 @@ export function PricingClient() {
       </section>
 
       {/* Plans Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        {activeProduct && (
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-2xl font-extrabold text-slate-950">
+                {activeProduct.name} Pricing
+              </h2>
+              <p className="text-sm text-slate-600">{activeProduct.tagline}</p>
+            </div>
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                activeProduct.status === "live"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "bg-amber-50 text-amber-700"
+              }`}
+            >
+              {activeProduct.status === "live"
+                ? "● Live Now — Ready to Start"
+                : "Early Access — Founder Pricing"}
+            </span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {state.plans.map((plan) => {
+          {productPlans.map((plan) => {
             const showAnnual = billing === "annual" || plan.annualOnly;
             const rawPrice = showAnnual ? plan.annualPrice : plan.monthlyPrice;
             const finalPrice = discountedPrice(rawPrice);
@@ -168,7 +247,7 @@ export function PricingClient() {
                   )}
                 </div>
 
-                <h2 className="mt-5 text-2xl font-extrabold text-slate-950">{plan.name}</h2>
+                <h3 className="mt-5 text-2xl font-extrabold text-slate-950">{plan.name}</h3>
                 <p className="mt-1.5 text-sm text-slate-600">{plan.tagline}</p>
 
                 <div className="mt-6 border-y border-slate-100 py-5">
@@ -187,13 +266,13 @@ export function PricingClient() {
                   </div>
                   <p className="mt-1.5 text-xs font-medium text-slate-500">
                     {showAnnual
-                      ? `≈ ${formatINR(Math.round(finalPrice / 12))}/month · Unlimited users · +18% GST`
-                      : `Billed monthly · Unlimited users · +18% GST`}
+                      ? `≈ ${formatINR(Math.round(finalPrice / 12))}/month · +18% GST`
+                      : `Billed monthly · +18% GST`}
                   </p>
                   {showAnnual && annualSavings > 0 && (
                     <p className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
-                      <Sparkles className="h-3.5 w-3.5" /> Save {formatINR(annualSavings)} ({savingsPct}%)
-                      vs monthly
+                      <Sparkles className="h-3.5 w-3.5" /> Save {formatINR(annualSavings)} (
+                      {savingsPct}%) vs monthly
                     </p>
                   )}
                 </div>
@@ -210,7 +289,11 @@ export function PricingClient() {
                 <div className="mt-8 space-y-2.5">
                   <button
                     onClick={() => {
-                      setSelectedPlanName(`${plan.name} (${showAnnual ? "Annual" : "Monthly"})`);
+                      setSelectedPlanName(
+                        `${activeProduct?.name || "Software"} — ${plan.name} (${
+                          showAnnual ? "Annual" : "Monthly"
+                        })`
+                      );
                       setModalOpen(true);
                     }}
                     className={`w-full rounded-xl px-5 py-3 text-sm font-semibold transition ${
@@ -219,14 +302,18 @@ export function PricingClient() {
                         : "bg-slate-950 text-white hover:bg-slate-800"
                     }`}
                   >
-                    Start {plan.name}
+                    {activeProduct?.status === "live"
+                      ? `Start ${plan.name}`
+                      : `Lock ${plan.name} Early Access`}
                   </button>
-                  <Link
-                    href="/app"
-                    className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Test Live CRM First →
-                  </Link>
+                  {activeProduct?.status === "live" && (
+                    <Link
+                      href="/app"
+                      className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Test Live CRM First →
+                    </Link>
+                  )}
                 </div>
               </div>
             );
@@ -236,14 +323,9 @@ export function PricingClient() {
         <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm sm:flex-row">
           <div className="flex items-center gap-3 text-slate-600">
             <FileText className="h-5 w-5 text-slate-400" />
-            <span>
-              Looking for raw plan specifications for AI tools or procurement?
-            </span>
+            <span>Looking for raw plan specifications for AI tools or procurement?</span>
           </div>
-          <Link
-            href="/pricing.md"
-            className="brand-text shrink-0 font-semibold hover:underline"
-          >
+          <Link href="/pricing.md" className="brand-text shrink-0 font-semibold hover:underline">
             Read /pricing.md as text →
           </Link>
         </div>
@@ -253,8 +335,8 @@ export function PricingClient() {
       <WaitlistModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        defaultType="Demo"
-        defaultProduct={`Plan Enquiry: ${selectedPlanName}`}
+        defaultType={activeProduct?.status === "live" ? "Demo" : "Waitlist"}
+        defaultProduct={selectedPlanName}
       />
     </div>
   );

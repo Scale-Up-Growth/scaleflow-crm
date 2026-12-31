@@ -67,9 +67,13 @@ export function AdminDashboard() {
 
   // Coupon form
   const [cpnCode, setCpnCode] = useState("");
+  const [cpnProductId, setCpnProductId] = useState("all");
   const [cpnType, setCpnType] = useState<"percent" | "flat">("percent");
   const [cpnVal, setCpnVal] = useState(15);
   const [cpnExp, setCpnExp] = useState("2027-06-30");
+
+  // Pricing tab selected product
+  const [pricingProductId, setPricingProductId] = useState("sales-crm");
 
   // Manual customer form
   const [custOpen, setCustOpen] = useState(false);
@@ -78,8 +82,10 @@ export function AdminDashboard() {
   const [custPhone, setCustPhone] = useState("");
   const [custCity, setCustCity] = useState("");
   const [custPlan, setCustPlan] = useState("growth");
+  const [custProductIds, setCustProductIds] = useState<string[]>(["sales-crm"]);
   const [custStatus, setCustStatus] = useState<CustomerAccount["status"]>("Active");
   const [custAmt, setCustAmt] = useState(24999);
+  const [editingCustProductsId, setEditingCustProductsId] = useState<string | null>(null);
 
   // Blog form
   const [blogTitle, setBlogTitle] = useState("");
@@ -660,40 +666,72 @@ export function AdminDashboard() {
         {tab === "pricing" && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <h2 className="text-lg font-extrabold">Live Plan Pricing (INR)</h2>
+              <h2 className="text-lg font-extrabold">Per-Product Live Pricing (INR)</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Select any software below to customize its own Starter, Growth, and Scale prices.
+              </p>
+
+              {/* Product Selector Tabs */}
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {state.products.map((prod) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    onClick={() => setPricingProductId(prod.id)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      pricingProductId === prod.id
+                        ? "brand-bg border-transparent text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {prod.shortTitle}
+                  </button>
+                ))}
+              </div>
+
               <div className="mt-4 space-y-4">
-                {state.plans.map((pl) => (
-                  <div key={pl.id} className="rounded-xl border border-slate-200 p-4">
-                    <p className="font-bold text-slate-900">{pl.name}</p>
-                    <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <label className="text-slate-500">Annual Price (₹)</label>
-                        <input
-                          type="number"
-                          value={pl.annualPrice}
-                          onChange={(e) =>
-                            updatePlan(pl.id, { annualPrice: Number(e.target.value) || 0 })
-                          }
-                          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-bold"
-                        />
+                {state.plans
+                  .filter((pl) => (pl.productId || "sales-crm") === pricingProductId)
+                  .map((pl) => (
+                    <div key={pl.id} className="rounded-xl border border-slate-200 p-4">
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-slate-900">{pl.name}</p>
+                        <span className="text-[10px] font-semibold uppercase text-slate-400">
+                          {pl.annualOnly ? "Annual Only" : "Monthly + Annual"}
+                        </span>
                       </div>
-                      {!pl.annualOnly && (
+                      <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                         <div>
-                          <label className="text-slate-500">Monthly Price (₹)</label>
+                          <label className="text-slate-500">Annual Price (₹)</label>
                           <input
                             type="number"
-                            value={pl.monthlyPrice}
+                            value={pl.annualPrice}
                             onChange={(e) =>
-                              updatePlan(pl.id, { monthlyPrice: Number(e.target.value) || 0 })
+                              updatePlan(pl.id, { annualPrice: Number(e.target.value) || 0 })
                             }
                             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-bold"
                           />
                         </div>
-                      )}
+                        {!pl.annualOnly && (
+                          <div>
+                            <label className="text-slate-500">Monthly Price (₹)</label>
+                            <input
+                              type="number"
+                              value={pl.monthlyPrice}
+                              onChange={(e) =>
+                                updatePlan(pl.id, { monthlyPrice: Number(e.target.value) || 0 })
+                              }
+                              className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 font-bold"
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
               </div>
+              <p className="mt-3 text-[11px] font-semibold text-emerald-700">
+                ✓ Price changes save to cloud immediately & reflect on /pricing and product pages.
+              </p>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -704,6 +742,7 @@ export function AdminDashboard() {
                   if (!cpnCode.trim()) return;
                   addCoupon({
                     code: cpnCode.trim().toUpperCase(),
+                    productId: cpnProductId,
                     type: cpnType,
                     value: Number(cpnVal) || 0,
                     active: true,
@@ -730,6 +769,18 @@ export function AdminDashboard() {
                   <option value="percent">% Percent Off</option>
                   <option value="flat">₹ Flat Off</option>
                 </select>
+                <select
+                  value={cpnProductId}
+                  onChange={(e) => setCpnProductId(e.target.value)}
+                  className="col-span-2 rounded-lg border border-slate-200 bg-white px-3 py-2 font-semibold"
+                >
+                  <option value="all">Applies To: All Products</option>
+                  {state.products.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      Applies To: {prod.name} Only
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="number"
                   value={cpnVal}
@@ -752,36 +803,45 @@ export function AdminDashboard() {
               </form>
 
               <div className="mt-4 space-y-2">
-                {state.coupons.map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <span className="font-mono font-extrabold text-slate-900">{c.code}</span>
-                      <span className="ml-2 text-slate-500">
-                        {c.type === "percent" ? `${c.value}% OFF` : `${formatINR(c.value)} OFF`} · exp{" "}
-                        {c.expiryDate}
-                      </span>
+                {state.coupons.map((c) => {
+                  const scopeLabel =
+                    !c.productId || c.productId === "all"
+                      ? "All Products"
+                      : state.products.find((p) => p.id === c.productId)?.shortTitle || c.productId;
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-mono font-extrabold text-slate-900">{c.code}</span>
+                        <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                          {scopeLabel}
+                        </span>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {c.type === "percent" ? `${c.value}% OFF` : `${formatINR(c.value)} OFF`} · exp{" "}
+                          {c.expiryDate}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleCoupon(c.id)}
+                          className={`rounded-full px-2.5 py-0.5 font-bold ${
+                            c.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {c.active ? "Active" : "Paused"}
+                        </button>
+                        <button
+                          onClick={() => deleteCoupon(c.id)}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => toggleCoupon(c.id)}
-                        className={`rounded-full px-2.5 py-0.5 font-bold ${
-                          c.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {c.active ? "Active" : "Paused"}
-                      </button>
-                      <button
-                        onClick={() => deleteCoupon(c.id)}
-                        className="text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -791,7 +851,9 @@ export function AdminDashboard() {
         {tab === "customers" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-extrabold">Customers & Subscriptions ({state.customers.length})</h2>
+              <h2 className="text-xl font-extrabold">
+                Customers & Subscriptions ({state.customers.length})
+              </h2>
               <button
                 onClick={() => setCustOpen((v) => !v)}
                 className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white"
@@ -800,56 +862,126 @@ export function AdminDashboard() {
               </button>
             </div>
 
-            {custOpen && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addCustomer({
-                    ownerName: custOwner.trim(),
-                    businessName: custBiz.trim(),
-                    phone: custPhone.trim(),
-                    email: "",
-                    city: custCity.trim(),
-                    gstin: "",
-                    planId: custPlan,
-                    billingCycle: "annual",
-                    amountPaid: custStatus === "Active" ? Number(custAmt) : 0,
-                    status: custStatus,
-                    usersCount: 1,
-                    joinedAt: new Date().toISOString(),
-                    expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
-                  });
-                  setCustOpen(false);
-                  setCustOwner("");
-                  setCustBiz("");
-                  showToast("Customer workspace added!");
-                }}
-                className="grid grid-cols-2 gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 text-xs sm:grid-cols-4"
-              >
-                <input required value={custOwner} onChange={(e) => setCustOwner(e.target.value)} placeholder="Owner Name" className="rounded-lg border bg-white px-3 py-2" />
-                <input required value={custBiz} onChange={(e) => setCustBiz(e.target.value)} placeholder="Business Name" className="rounded-lg border bg-white px-3 py-2" />
-                <input required value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="Phone" className="rounded-lg border bg-white px-3 py-2" />
-                <input value={custCity} onChange={(e) => setCustCity(e.target.value)} placeholder="City" className="rounded-lg border bg-white px-3 py-2" />
-                <select value={custPlan} onChange={(e) => setCustPlan(e.target.value)} className="rounded-lg border bg-white px-3 py-2">
-                  <option value="starter">Starter</option>
-                  <option value="growth">Growth AI</option>
-                  <option value="scale">Scale</option>
-                </select>
-                <select value={custStatus} onChange={(e) => setCustStatus(e.target.value as CustomerAccount["status"])} className="rounded-lg border bg-white px-3 py-2">
-                  <option value="Active">Active (Paid)</option>
-                  <option value="Trial">Free Trial</option>
-                  <option value="VIP Free">VIP Free (Agency Client)</option>
-                </select>
-                <input type="number" value={custAmt} onChange={(e) => setCustAmt(Number(e.target.value))} placeholder="Amount ₹" className="rounded-lg border bg-white px-3 py-2" />
-                <button type="submit" className="brand-bg rounded-lg py-2 font-bold text-white">Save</button>
-              </form>
-            )}
+            {custOpen && (() => {
+              const calcTotal = (ids: string[], tier: string) => {
+                const matchName =
+                  tier === "starter" ? "Starter" : tier === "scale" ? "Scale" : "Growth AI";
+                return ids.reduce((sum, pid) => {
+                  const found = state.plans.find(
+                    (pl) => (pl.productId || "sales-crm") === pid && pl.name === matchName
+                  );
+                  return sum + (found?.annualPrice || 0);
+                }, 0);
+              };
+              const toggleProd = (pid: string) => {
+                const next = custProductIds.includes(pid)
+                  ? custProductIds.filter((x) => x !== pid)
+                  : [...custProductIds, pid];
+                const safe = next.length > 0 ? next : [pid];
+                setCustProductIds(safe);
+                setCustAmt(calcTotal(safe, custPlan));
+              };
+              return (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addCustomer({
+                      ownerName: custOwner.trim(),
+                      businessName: custBiz.trim(),
+                      phone: custPhone.trim(),
+                      email: "",
+                      city: custCity.trim(),
+                      gstin: "",
+                      planId: custPlan,
+                      productIds: custProductIds,
+                      billingCycle: "annual",
+                      amountPaid: custStatus === "Active" ? Number(custAmt) : 0,
+                      status: custStatus,
+                      usersCount: 1,
+                      joinedAt: new Date().toISOString(),
+                      expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
+                    });
+                    setCustOpen(false);
+                    setCustOwner("");
+                    setCustBiz("");
+                    setCustPhone("");
+                    setCustCity("");
+                    showToast("Customer & assigned products saved!");
+                  }}
+                  className="space-y-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 text-xs"
+                >
+                  <div>
+                    <p className="mb-1.5 font-bold text-slate-800">
+                      Select Product(s) Purchased or Gifted:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {state.products.map((prod) => {
+                        const checked = custProductIds.includes(prod.id);
+                        return (
+                          <button
+                            key={prod.id}
+                            type="button"
+                            onClick={() => toggleProd(prod.id)}
+                            className={`rounded-full border px-3 py-1.5 text-[11px] font-bold transition ${
+                              checked
+                                ? "brand-bg border-transparent text-white"
+                                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            {checked ? "✓ " : "+ "}
+                            {prod.shortTitle}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <input required value={custOwner} onChange={(e) => setCustOwner(e.target.value)} placeholder="Owner Name" className="rounded-lg border bg-white px-3 py-2" />
+                    <input required value={custBiz} onChange={(e) => setCustBiz(e.target.value)} placeholder="Business Name" className="rounded-lg border bg-white px-3 py-2" />
+                    <input required value={custPhone} onChange={(e) => setCustPhone(e.target.value)} placeholder="Phone" className="rounded-lg border bg-white px-3 py-2" />
+                    <input value={custCity} onChange={(e) => setCustCity(e.target.value)} placeholder="City" className="rounded-lg border bg-white px-3 py-2" />
+                    <select
+                      value={custPlan}
+                      onChange={(e) => {
+                        setCustPlan(e.target.value);
+                        setCustAmt(calcTotal(custProductIds, e.target.value));
+                      }}
+                      className="rounded-lg border bg-white px-3 py-2"
+                    >
+                      <option value="starter">Starter Tier</option>
+                      <option value="growth">Growth AI Tier</option>
+                      <option value="scale">Scale Tier</option>
+                    </select>
+                    <select
+                      value={custStatus}
+                      onChange={(e) => setCustStatus(e.target.value as CustomerAccount["status"])}
+                      className="rounded-lg border bg-white px-3 py-2"
+                    >
+                      <option value="Active">Active (Paid)</option>
+                      <option value="Trial">Free Trial</option>
+                      <option value="VIP Free">VIP Free (Gift / Agency)</option>
+                    </select>
+                    <input
+                      type="number"
+                      value={custAmt}
+                      onChange={(e) => setCustAmt(Number(e.target.value))}
+                      placeholder="Amount ₹"
+                      className="rounded-lg border bg-white px-3 py-2 font-bold"
+                    />
+                    <button type="submit" className="brand-bg rounded-lg py-2 font-bold text-white">
+                      Save Customer
+                    </button>
+                  </div>
+                </form>
+              );
+            })()}
 
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-              <table className="w-full min-w-[780px] text-left text-xs">
+              <table className="w-full min-w-[860px] text-left text-xs">
                 <thead className="border-b border-slate-100 uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Business / Owner</th>
+                    <th className="px-4 py-3">Products</th>
                     <th className="px-4 py-3">Plan</th>
                     <th className="px-4 py-3">Paid ₹</th>
                     <th className="px-4 py-3">Status</th>
@@ -858,58 +990,116 @@ export function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {state.customers.map((c) => (
-                    <tr key={c.id}>
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">{c.businessName}</p>
-                        <p className="text-[10px] text-slate-500">
-                          {c.ownerName} · {c.city} · {c.usersCount} staff
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 uppercase font-semibold">{c.planId}</td>
-                      <td className="px-4 py-3 font-bold text-emerald-700">{formatINR(c.amountPaid)}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                            c.status === "Active"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : c.status === "Trial"
-                              ? "bg-indigo-50 text-indigo-700"
-                              : c.status === "VIP Free"
-                              ? "bg-violet-50 text-violet-700"
-                              : "bg-rose-50 text-rose-700"
-                          }`}
-                        >
-                          {c.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">{formatShortDate(c.expiresAt)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            onClick={() => {
-                              const next = new Date(new Date(c.expiresAt).getTime() + 7 * 86400000).toISOString();
-                              updateCustomer(c.id, { expiresAt: next });
-                              showToast(`Extended ${c.businessName} by +7 days!`);
-                            }}
-                            className="rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50"
+                  {state.customers.map((c) => {
+                    const assigned = c.productIds && c.productIds.length > 0 ? c.productIds : ["sales-crm"];
+                    const isEditing = editingCustProductsId === c.id;
+                    return (
+                      <tr key={c.id}>
+                        <td className="px-4 py-3">
+                          <p className="font-bold text-slate-900">{c.businessName}</p>
+                          <p className="text-[10px] text-slate-500">
+                            {c.ownerName} · {c.city} · {c.usersCount} staff
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {assigned.map((pid) => {
+                              const p = state.products.find((pr) => pr.id === pid);
+                              return (
+                                <span
+                                  key={pid}
+                                  className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700"
+                                >
+                                  {p?.shortTitle || pid}
+                                </span>
+                              );
+                            })}
+                          </div>
+                          {isEditing && (
+                            <div className="mt-2 flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                              {state.products.map((prod) => {
+                                const has = assigned.includes(prod.id);
+                                return (
+                                  <button
+                                    key={prod.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = has
+                                        ? assigned.filter((x) => x !== prod.id)
+                                        : [...assigned, prod.id];
+                                      if (next.length > 0) {
+                                        updateCustomer(c.id, { productIds: next });
+                                      }
+                                    }}
+                                    className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                                      has ? "brand-bg text-white" : "border bg-white text-slate-600"
+                                    }`}
+                                  >
+                                    {has ? "✓ " : "+ "}
+                                    {prod.shortTitle}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-semibold uppercase">{c.planId}</td>
+                        <td className="px-4 py-3 font-bold text-emerald-700">
+                          {formatINR(c.amountPaid)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                              c.status === "Active"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : c.status === "Trial"
+                                ? "bg-indigo-50 text-indigo-700"
+                                : c.status === "VIP Free"
+                                ? "bg-violet-50 text-violet-700"
+                                : "bg-rose-50 text-rose-700"
+                            }`}
                           >
-                            +7d
-                          </button>
-                          <button
-                            onClick={() => {
-                              updateCustomer(c.id, {
-                                status: c.status === "Suspended" ? "Active" : "Suspended",
-                              });
-                            }}
-                            className="rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-rose-50"
-                          >
-                            {c.status === "Suspended" ? "Reactivate" : "Suspend"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">{formatShortDate(c.expiresAt)}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              onClick={() =>
+                                setEditingCustProductsId(isEditing ? null : c.id)
+                              }
+                              className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 font-semibold text-indigo-700"
+                            >
+                              {isEditing ? "Done" : "Products"}
+                            </button>
+                            <button
+                              onClick={() => {
+                                const next = new Date(
+                                  new Date(c.expiresAt).getTime() + 7 * 86400000
+                                ).toISOString();
+                                updateCustomer(c.id, { expiresAt: next });
+                                showToast(`Extended ${c.businessName} by +7 days!`);
+                              }}
+                              className="rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50"
+                            >
+                              +7d
+                            </button>
+                            <button
+                              onClick={() => {
+                                updateCustomer(c.id, {
+                                  status: c.status === "Suspended" ? "Active" : "Suspended",
+                                });
+                              }}
+                              className="rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-rose-50"
+                            >
+                              {c.status === "Suspended" ? "Reactivate" : "Suspend"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

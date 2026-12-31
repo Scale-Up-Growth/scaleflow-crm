@@ -120,6 +120,27 @@ function isMissingTableError(err: { code?: string; message?: string } | null): b
   );
 }
 
+function mergeProducts(loaded: ProductItem[]): ProductItem[] {
+  const map = new Map(loaded.map((p) => [p.id, p]));
+  const merged = loaded.slice();
+  for (const def of DEFAULT_APP_STATE.products) {
+    if (!map.has(def.id)) merged.push(def);
+  }
+  return merged;
+}
+
+function mergePlans(loaded: PricingPlan[]): PricingPlan[] {
+  const normalized = loaded.map((pl) => ({
+    ...pl,
+    productId: pl.productId || "sales-crm",
+  }));
+  const map = new Map(normalized.map((p) => [p.id, p]));
+  for (const def of DEFAULT_APP_STATE.plans) {
+    if (!map.has(def.id)) normalized.push(def);
+  }
+  return normalized;
+}
+
 function mapLeadRow(row: Record<string, unknown>): Lead {
   return {
     id: String(row.id),
@@ -217,6 +238,10 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           ...prev,
           ...parsed,
           brand: { ...prev.brand, ...(parsed.brand || {}) },
+          products: Array.isArray(parsed.products)
+            ? mergeProducts(parsed.products)
+            : prev.products,
+          plans: Array.isArray(parsed.plans) ? mergePlans(parsed.plans) : prev.plans,
         }));
       }
     } catch {
@@ -300,8 +325,12 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => ({
         ...prev,
         brand: { ...prev.brand, ...(cfg.brand as Partial<BrandSettings>) },
-        products: Array.isArray(cfg.products) ? (cfg.products as ProductItem[]) : prev.products,
-        plans: Array.isArray(cfg.plans) ? (cfg.plans as PricingPlan[]) : prev.plans,
+        products: Array.isArray(cfg.products)
+          ? mergeProducts(cfg.products as ProductItem[])
+          : prev.products,
+        plans: Array.isArray(cfg.plans)
+          ? mergePlans(cfg.plans as PricingPlan[])
+          : prev.plans,
         coupons: Array.isArray(cfg.coupons) ? (cfg.coupons as Coupon[]) : prev.coupons,
         blogPosts: Array.isArray(cfg.blog_posts) ? (cfg.blog_posts as BlogPost[]) : prev.blogPosts,
       }));
@@ -428,6 +457,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
               city: String(r.city || ""),
               gstin: String(r.gstin || ""),
               planId: String(r.plan_id || "growth"),
+              productIds: Array.isArray(r.product_ids) && r.product_ids.length > 0
+                ? (r.product_ids as string[])
+                : ["sales-crm"],
               billingCycle: (r.billing_cycle as "monthly" | "annual") || "annual",
               amountPaid: Number(r.amount_paid) || 0,
               status: (r.status as CustomerAccount["status"]) || "Trial",
@@ -1047,14 +1079,21 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   // --- Owner Customers & Enquiries ---
   const addCustomer = useCallback(
     (customer: Omit<CustomerAccount, "id">) => {
-      const created: CustomerAccount = { ...customer, id: makeId("cust") };
+      const created: CustomerAccount = {
+        ...customer,
+        id: makeId("cust"),
+        productIds:
+          customer.productIds && customer.productIds.length > 0
+            ? customer.productIds
+            : ["sales-crm"],
+      };
       setState((prev) => ({
         ...prev,
         customers: [created, ...prev.customers],
       }));
       const sb = getSupabaseClient();
       if (sb && auth.isOwner && auth.cloudStatus === "connected") {
-        void sb.from("saas_customers").insert({
+        const basePayload = {
           id: created.id,
           owner_name: created.ownerName,
           business_name: created.businessName,
@@ -1069,7 +1108,15 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           users_count: created.usersCount,
           joined_at: created.joinedAt,
           expires_at: created.expiresAt,
-        });
+        };
+        void sb
+          .from("saas_customers")
+          .insert({ ...basePayload, product_ids: created.productIds })
+          .then(({ error }) => {
+            if (error && (error.message || "").toLowerCase().includes("product_ids")) {
+              void sb.from("saas_customers").insert(basePayload);
+            }
+          });
       }
     },
     [auth.isOwner, auth.cloudStatus]
@@ -1088,7 +1135,20 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         if (patch.expiresAt !== undefined) dbPatch.expires_at = patch.expiresAt;
         if (patch.planId !== undefined) dbPatch.plan_id = patch.planId;
         if (patch.amountPaid !== undefined) dbPatch.amount_paid = patch.amountPaid;
-        void sb.from("saas_customers").update(dbPatch).eq("id", id);
+        if (patch.productIds !== undefined) dbPatch.product_ids = patch.productIds;
+        void sb
+          .from("saas_customers")
+          .update(dbPatch)
+          .eq("id", id)
+          .then(({ error }) => {
+            if (error && (error.message || "").toLowerCase().includes("product_ids")) {
+              const fallback = { ...dbPatch };
+              delete fallback.product_ids;
+              if (Object.keys(fallback).length > 0) {
+                void sb.from("saas_customers").update(fallback).eq("id", id);
+              }
+            }
+          });
       }
     },
     [auth.isOwner, auth.cloudStatus]

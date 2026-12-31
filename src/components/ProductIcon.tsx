@@ -2,6 +2,7 @@ import {
   Building2,
   MessageCircle,
   QrCode,
+  SearchCheck,
   TrendingUp,
   Users,
   UtensilsCrossed,
@@ -28,6 +29,8 @@ export function ProductIcon({
       return <UtensilsCrossed className={className} />;
     case "hotel":
       return <Building2 className={className} />;
+    case "seo":
+      return <SearchCheck className={className} />;
     default:
       return <TrendingUp className={className} />;
   }

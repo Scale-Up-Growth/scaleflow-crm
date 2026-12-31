@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 import { ProductIcon } from "./ProductIcon";
@@ -13,6 +14,7 @@ export function ProductPageClient({ productId }: { productId: string }) {
   const { state } = useAppStore();
   const product = state.products.find((p) => p.id === productId) || state.products[0];
   const isLive = product.status === "live";
+  const productPlans = state.plans.filter((pl) => (pl.productId || "sales-crm") === product.id);
   const [modalOpen, setModalOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -101,6 +103,47 @@ export function ProductPageClient({ productId }: { productId: string }) {
           ))}
         </div>
       </section>
+
+      {/* Product Pricing Preview */}
+      {productPlans.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <p className="brand-text text-xs font-bold uppercase tracking-widest">
+              {isLive ? "Transparent INR Pricing" : "Founder Early Access Pricing"}
+            </p>
+            <h2 className="mt-2 text-2xl font-extrabold text-slate-950 sm:text-3xl">
+              {product.shortTitle} Plans
+            </h2>
+          </div>
+          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {productPlans.map((pl) => (
+              <div
+                key={pl.id}
+                className={`rounded-2xl border bg-white p-6 ${
+                  pl.highlighted ? "border-indigo-400 ring-2 ring-indigo-100" : "border-slate-200"
+                }`}
+              >
+                <p className="text-xs font-bold uppercase text-indigo-600">{pl.name}</p>
+                <p className="mt-2 text-3xl font-extrabold text-slate-950">
+                  {formatINR(pl.annualPrice)}
+                  <span className="text-xs font-medium text-slate-500"> / yr</span>
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {pl.annualOnly
+                    ? `≈ ${formatINR(Math.round(pl.annualPrice / 12))}/mo (+18% GST)`
+                    : `or ${formatINR(pl.monthlyPrice)}/mo (+18% GST)`}
+                </p>
+                <p className="mt-3 text-xs text-slate-600">{pl.tagline}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-6 text-center">
+            <Link href="/pricing" className="brand-text text-sm font-semibold hover:underline">
+              Compare full pricing & apply launch coupons →
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Ideal Use Cases */}
       <section className="border-y border-slate-200 bg-white py-14">

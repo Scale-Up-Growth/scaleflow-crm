@@ -64,7 +64,10 @@ export function HomeClient() {
   }>({ type: "Demo", product: "Sales CRM & AI" });
 
   const visibleProducts = state.products.filter((p) => p.status !== "hidden");
-  const growthPlan = state.plans.find((p) => p.id === "growth") || state.plans[0];
+  const growthPlan =
+    state.plans.find((p) => p.productId === "sales-crm" && p.id === "growth") ||
+    state.plans.find((p) => p.id === "growth") ||
+    state.plans[0];
 
   const openModal = (type: "Demo" | "Waitlist", product: string) => {
     setModalConfig({ type, product });
@@ -578,7 +581,7 @@ export function HomeClient() {
             </p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold text-slate-950">6</p>
+            <p className="text-3xl font-extrabold text-slate-950">{visibleProducts.length}</p>
             <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
               Connected Suite Apps
             </p>

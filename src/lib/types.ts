@@ -32,7 +32,7 @@ export interface ProductItem {
   tagline: string;
   description: string;
   status: ProductStatus;
-  icon: "crm" | "whatsapp" | "qr" | "hrm" | "restaurant" | "hotel";
+  icon: "crm" | "whatsapp" | "qr" | "hrm" | "restaurant" | "hotel" | "seo";
   badgeText: string;
   features: { title: string; desc: string }[];
   useCases: string[];
@@ -43,6 +43,7 @@ export interface ProductItem {
 
 export interface PricingPlan {
   id: string;
+  productId: string;
   name: string;
   badge: string;
   monthlyPrice: number;
@@ -56,6 +57,7 @@ export interface PricingPlan {
 export interface Coupon {
   id: string;
   code: string;
+  productId?: string; // "all" or specific product id
   type: "percent" | "flat";
   value: number;
   active: boolean;
@@ -136,6 +138,7 @@ export interface CustomerAccount {
   city: string;
   gstin: string;
   planId: string;
+  productIds?: string[];
   billingCycle: "monthly" | "annual";
   amountPaid: number;
   status: "Active" | "Trial" | "Suspended" | "VIP Free";

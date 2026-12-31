@@ -54,6 +54,7 @@ export function formatShortDate(iso: string): string {
   return d.toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -66,6 +67,7 @@ export function formatDateTime(iso: string): string {
     month: "short",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "Asia/Kolkata",
   });
 }
 

@@ -88,6 +88,7 @@ export function QrWorkspace() {
   const [lastOutcome, setLastOutcome] = useState<ScanOutcome | null>(null);
   const [camActive, setCamActive] = useState(false);
   const [camError, setCamError] = useState("");
+  const resultRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -144,6 +145,9 @@ export function QrWorkspace() {
         ? "alert"
         : "ok"
     );
+    setTimeout(() => {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 30);
   };
 
   const startCamera = async () => {
@@ -471,7 +475,9 @@ export function QrWorkspace() {
                         — {log.guestName}
                       </p>
                       <p className="mt-0.5 text-[11px] opacity-85">{log.message}</p>
-                      <p className="mt-1 text-[10px] opacity-70">{formatDateTime(log.at)}</p>
+                      <p className="mt-1 text-[10px] opacity-70" suppressHydrationWarning>
+                        {formatDateTime(log.at)}
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -536,7 +542,7 @@ export function QrWorkspace() {
                 }}
                 className="mt-4 space-y-3 text-xs"
               >
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-7">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-8">
                   <input required value={gName} onChange={(e) => setGName(e.target.value)} placeholder="Guest Name *" className={`col-span-2 rounded-xl border px-3 py-2.5 ${inputCls}`} />
                   <input value={gPhone} onChange={(e) => setGPhone(e.target.value)} placeholder="WhatsApp Phone" className={`rounded-xl border px-3 py-2.5 ${inputCls}`} />
                   <select value={gTier} onChange={(e) => setGTier(e.target.value as PassTier)} className={`rounded-xl border px-3 py-2.5 font-semibold ${inputCls}`}>
@@ -550,7 +556,7 @@ export function QrWorkspace() {
                   <select
                     value={gPayStatus}
                     onChange={(e) => setGPayStatus(e.target.value as "Paid" | "Unsettled")}
-                    className={`rounded-xl border px-3 py-2.5 font-semibold ${
+                    className={`col-span-2 rounded-xl border px-3 py-2.5 font-semibold whitespace-nowrap ${
                       gPayStatus === "Unsettled"
                         ? "border-amber-400 bg-amber-50 text-amber-900"
                         : inputCls
@@ -559,7 +565,7 @@ export function QrWorkspace() {
                     <option value="Paid">Paid (Settled)</option>
                     <option value="Unsettled">Unsettled (Advance Paid)</option>
                   </select>
-                  <button type="submit" className="brand-bg rounded-xl py-2.5 font-bold text-white">
+                  <button type="submit" className="brand-bg col-span-2 rounded-xl py-2.5 font-bold text-white sm:col-span-1">
                     + Generate QR
                   </button>
                 </div>
@@ -748,7 +754,99 @@ export function QrWorkspace() {
 
         {/* TAB 3: ANTI-DUPLICATE DOOR SCANNER */}
         {tab === "scanner" && (
-          <div className="mx-auto max-w-2xl space-y-5">
+          <div className="mx-auto max-w-2xl space-y-4">
+            {/* Result Banner — pinned above scanner viewport for instant visibility */}
+            <div ref={resultRef}>
+              {lastOutcome && lastOutcome.result === "payment_pending" && lastOutcome.pass ? (
+                <div className="rounded-3xl border-2 border-amber-500 bg-amber-50 p-5 text-center text-amber-950 shadow-xl">
+                  <IndianRupee className="mx-auto h-10 w-10 rounded-full bg-amber-200 p-2 text-amber-900" />
+                  <h3 className="mt-2 text-xl font-extrabold uppercase text-amber-900">
+                    💰 PAYMENT PENDING AT GATE!
+                  </h3>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900">
+                    {lastOutcome.pass.guestName} · {lastOutcome.pass.tier} ({lastOutcome.pass.guestsCount} guest(s))
+                  </p>
+
+                  <div className="mx-auto mt-3 grid max-w-md grid-cols-3 gap-2 rounded-2xl border border-amber-300 bg-white p-3 text-xs">
+                    <div>
+                      <p className="font-semibold text-slate-500">Total</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-slate-900">
+                        ₹{(lastOutcome.pass.totalAmount || 0).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-slate-500">Advance Paid</p>
+                      <p className="mt-0.5 text-sm font-extrabold text-emerald-700">
+                        ₹{(lastOutcome.pass.advancePaid || 0).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-rose-600">Balance Due</p>
+                      <p className="mt-0.5 text-lg font-extrabold text-rose-600">
+                        ₹{(lastOutcome.pendingAmount || 0).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                    <button
+                      onClick={() => {
+                        const amt = (lastOutcome.pendingAmount || 0).toLocaleString("en-IN");
+                        handleScanResult(lastOutcome.pass!.code, { collectPayment: true });
+                        showToast(`Collected ₹${amt} & Checked In!`);
+                      }}
+                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-emerald-700"
+                    >
+                      ✅ Collect ₹{(lastOutcome.pendingAmount || 0).toLocaleString("en-IN")} &amp; Check In
+                    </button>
+                    <button
+                      onClick={() => {
+                        handleScanResult(lastOutcome.pass!.code, { allowUnsettled: true });
+                        showToast("Checked in with balance still pending.");
+                      }}
+                      className="rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    >
+                      Allow Entry (Keep Pending)
+                    </button>
+                  </div>
+                </div>
+              ) : lastOutcome ? (
+                <div
+                  className={`rounded-3xl border-2 p-5 text-center shadow-xl ${
+                    lastOutcome.result === "verified"
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-950"
+                      : lastOutcome.result === "checked_out"
+                      ? "border-slate-400 bg-slate-100 text-slate-900"
+                      : "animate-pulse border-rose-500 bg-rose-50 text-rose-950"
+                  }`}
+                >
+                  {lastOutcome.result === "verified" ? (
+                    <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+                  ) : (
+                    <AlertTriangle className="mx-auto h-10 w-10 text-rose-600" />
+                  )}
+                  <h3 className="mt-2 text-xl font-extrabold uppercase">
+                    {lastOutcome.result === "verified"
+                      ? "ACCESS GRANTED"
+                      : lastOutcome.result === "duplicate"
+                      ? "DUPLICATE BLOCKED!"
+                      : lastOutcome.result === "checked_out"
+                      ? "CHECKED OUT"
+                      : "INVALID PASS"}
+                  </h3>
+                  <p className="mt-1 text-sm font-semibold">{lastOutcome.message}</p>
+                  {lastOutcome.result === "duplicate" && lastOutcome.pass && (
+                    <button
+                      onClick={() => handleScanResult(lastOutcome.pass!.code, { forceReentry: true })}
+                      className="mt-3 rounded-xl bg-slate-950 px-5 py-2 text-xs font-bold text-white"
+                    >
+                      Allow VIP Re-Entry (Override)
+                    </button>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
             <div className={`rounded-3xl border p-6 text-center shadow-xl ${surface}`}>
               <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold dark:bg-slate-800">
                 <button
@@ -775,7 +873,7 @@ export function QrWorkspace() {
                 />
                 <canvas ref={canvasRef} className="hidden" />
                 {!camActive && (
-                  <div className="py-12 text-slate-400">
+                  <div className="py-10 text-slate-400">
                     <ScanLine className="mx-auto h-10 w-10 opacity-60" />
                     <p className="mt-2 text-xs">Tap Start Camera to scan live QR passes with your phone/laptop</p>
                   </div>
@@ -843,96 +941,6 @@ export function QrWorkspace() {
                 </button>
               </div>
             </div>
-
-            {/* Result Banner */}
-            {lastOutcome && lastOutcome.result === "payment_pending" && lastOutcome.pass ? (
-              <div className="rounded-3xl border-2 border-amber-500 bg-amber-50 p-6 text-center text-amber-950 shadow-xl">
-                <IndianRupee className="mx-auto h-12 w-12 rounded-full bg-amber-200 p-2.5 text-amber-900" />
-                <h3 className="mt-3 text-2xl font-extrabold uppercase text-amber-900">
-                  💰 PAYMENT PENDING AT GATE!
-                </h3>
-                <p className="mt-1 text-sm font-bold text-slate-900">
-                  {lastOutcome.pass.guestName} · {lastOutcome.pass.tier} ({lastOutcome.pass.guestsCount} guest(s))
-                </p>
-
-                <div className="mx-auto mt-4 grid max-w-md grid-cols-3 gap-2 rounded-2xl border border-amber-300 bg-white p-4 text-xs">
-                  <div>
-                    <p className="font-semibold text-slate-500">Total</p>
-                    <p className="mt-0.5 text-sm font-extrabold text-slate-900">
-                      ₹{(lastOutcome.pass.totalAmount || 0).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-500">Advance Paid</p>
-                    <p className="mt-0.5 text-sm font-extrabold text-emerald-700">
-                      ₹{(lastOutcome.pass.advancePaid || 0).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-rose-600">Balance Due</p>
-                    <p className="mt-0.5 text-lg font-extrabold text-rose-600">
-                      ₹{(lastOutcome.pendingAmount || 0).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                  <button
-                    onClick={() => {
-                      const amt = (lastOutcome.pendingAmount || 0).toLocaleString("en-IN");
-                      handleScanResult(lastOutcome.pass!.code, { collectPayment: true });
-                      showToast(`Collected ₹${amt} & Checked In!`);
-                    }}
-                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-emerald-700"
-                  >
-                    ✅ Collect ₹{(lastOutcome.pendingAmount || 0).toLocaleString("en-IN")} &amp; Check In
-                  </button>
-                  <button
-                    onClick={() => {
-                      handleScanResult(lastOutcome.pass!.code, { allowUnsettled: true });
-                      showToast("Checked in with balance still pending.");
-                    }}
-                    className="rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-xs font-bold text-amber-900 hover:bg-amber-100"
-                  >
-                    Allow Entry (Keep Pending)
-                  </button>
-                </div>
-              </div>
-            ) : lastOutcome ? (
-              <div
-                className={`rounded-3xl border-2 p-6 text-center shadow-xl ${
-                  lastOutcome.result === "verified"
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-950"
-                    : lastOutcome.result === "checked_out"
-                    ? "border-slate-400 bg-slate-100 text-slate-900"
-                    : "animate-pulse border-rose-500 bg-rose-50 text-rose-950"
-                }`}
-              >
-                {lastOutcome.result === "verified" ? (
-                  <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
-                ) : (
-                  <AlertTriangle className="mx-auto h-12 w-12 text-rose-600" />
-                )}
-                <h3 className="mt-3 text-2xl font-extrabold uppercase">
-                  {lastOutcome.result === "verified"
-                    ? "ACCESS GRANTED"
-                    : lastOutcome.result === "duplicate"
-                    ? "DUPLICATE BLOCKED!"
-                    : lastOutcome.result === "checked_out"
-                    ? "CHECKED OUT"
-                    : "INVALID PASS"}
-                </h3>
-                <p className="mt-1 text-sm font-semibold">{lastOutcome.message}</p>
-                {lastOutcome.result === "duplicate" && lastOutcome.pass && (
-                  <button
-                    onClick={() => handleScanResult(lastOutcome.pass!.code, { forceReentry: true })}
-                    className="mt-4 rounded-xl bg-slate-950 px-5 py-2 text-xs font-bold text-white"
-                  >
-                    Allow VIP Re-Entry (Override)
-                  </button>
-                )}
-              </div>
-            ) : null}
           </div>
         )}
 
@@ -1185,7 +1193,9 @@ export function QrWorkspace() {
                     <div key={v.id} className="flex items-center justify-between rounded-xl border border-slate-200/50 p-3 text-xs">
                       <div>
                         <p className="font-bold">{v.name} {v.company ? `· ${v.company}` : ""}</p>
-                        <p className={muted}>{v.purpose} → {v.hostName} · {formatDateTime(v.enteredAt)}</p>
+                        <p className={muted} suppressHydrationWarning>
+                          {v.purpose} → {v.hostName} · {formatDateTime(v.enteredAt)}
+                        </p>
                       </div>
                       {v.status === "Inside" ? (
                         <button

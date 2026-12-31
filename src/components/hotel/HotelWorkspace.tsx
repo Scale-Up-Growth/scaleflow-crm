@@ -266,21 +266,21 @@ export function HotelWorkspace() {
           dark ? "border-slate-800 bg-slate-950/90" : "border-slate-200 bg-white/90"
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <Link href="/" className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <div className="mx-auto flex min-h-16 max-w-[1440px] items-center justify-between gap-2 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link href="/" className="shrink-0 rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
               <ArrowLeft className="h-4 w-4" />
             </Link>
-            <div className="flex items-center gap-2">
-              <span className="brand-bg flex h-8 w-8 items-center justify-center rounded-lg text-white">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="brand-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white">
                 <BedDouble className="h-4 w-4" />
               </span>
-              <div className="leading-none">
-                <span className="block text-sm font-extrabold">
+              <div className="min-w-0 leading-tight">
+                <span className="block truncate text-sm font-extrabold">
                   {hotel.settings.propertyName}
                 </span>
-                <span className={`text-[10px] font-medium ${muted}`}>
-                  {state.brand.brandName} Hotel PMS · Direct Bookings &amp; GST Folios
+                <span className={`block truncate text-[10px] font-medium ${muted}`}>
+                  {state.brand.brandName} Hotel PMS · Direct &amp; GST
                 </span>
               </div>
             </div>
@@ -449,13 +449,23 @@ export function HotelWorkspace() {
                       <p className="mt-1 text-[11px] font-bold opacity-85">{rm.category}</p>
                       <p className="text-xs font-extrabold">₹{rate.toLocaleString("en-IN")}/nt</p>
                       {activeRes ? (
-                        <p className="mt-2 truncate text-[11px] font-semibold">
-                          👤 {activeRes.guestName}
-                          {bal > 0 ? ` · Due ₹${bal}` : ""}
-                        </p>
+                        <div className="mt-2 space-y-0.5 text-[11px] font-semibold">
+                          <p className="truncate">👤 {activeRes.guestName}</p>
+                          {bal > 0 && (
+                            <p className="text-[10px] font-extrabold text-amber-800">
+                              Due ₹{bal.toLocaleString("en-IN")}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <p className="mt-2 text-[10px] font-semibold opacity-75">
-                          3h: ₹{rm.hourly3Rate} · Ready
+                          {rm.status === "Dirty"
+                            ? "Needs cleaning"
+                            : rm.status === "Cleaning"
+                            ? "Cleaning in progress"
+                            : rm.status === "Maintenance"
+                            ? "Under maintenance"
+                            : `3h: ₹${rm.hourly3Rate} · Ready`}
                         </p>
                       )}
                     </button>
@@ -1175,7 +1185,7 @@ export function HotelWorkspace() {
               </div>
 
               <div className={`rounded-2xl border p-5 sm:p-6 ${surface}`}>
-                <h3 className="text-base font-extrabold">📅 Free iCal (`.ics`) OTA Sync</h3>
+                <h3 className="text-base font-extrabold">📅 Free iCal (.ics) OTA Sync</h3>
                 <p className={`mt-1 text-xs ${muted}`}>
                   Sync dates free with Airbnb, Booking.com &amp; Agoda — zero monthly channel manager fees.
                 </p>
@@ -1246,12 +1256,30 @@ export function HotelWorkspace() {
               <div className={`rounded-2xl border p-5 sm:p-6 ${surface}`}>
                 <h3 className="text-base font-extrabold">Property, GST &amp; Review Shield Setup</h3>
                 <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-                  <input value={hotel.settings.propertyName} onChange={(e) => updateHotelSettings({ propertyName: e.target.value })} placeholder="Property Name" className={`rounded-xl border px-3 py-2 font-semibold ${inputCls}`} />
-                  <input value={hotel.settings.city} onChange={(e) => updateHotelSettings({ city: e.target.value })} placeholder="City" className={`rounded-xl border px-3 py-2 ${inputCls}`} />
-                  <input value={hotel.settings.upiId} onChange={(e) => updateHotelSettings({ upiId: e.target.value })} placeholder="UPI ID" className={`rounded-xl border px-3 py-2 font-mono ${inputCls}`} />
-                  <input value={hotel.settings.gstin} onChange={(e) => updateHotelSettings({ gstin: e.target.value })} placeholder="GSTIN" className={`rounded-xl border px-3 py-2 font-mono ${inputCls}`} />
-                  <input type="number" value={hotel.settings.otaCommissionPct} onChange={(e) => updateHotelSettings({ otaCommissionPct: Number(e.target.value) || 20 })} placeholder="OTA Comm %" className={`rounded-xl border px-3 py-2 ${inputCls}`} />
-                  <input value={hotel.settings.googleReviewUrl} onChange={(e) => updateHotelSettings({ googleReviewUrl: e.target.value })} placeholder="Google Review URL" className={`rounded-xl border px-3 py-2 ${inputCls}`} />
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Property Name</label>
+                    <input value={hotel.settings.propertyName} onChange={(e) => updateHotelSettings({ propertyName: e.target.value })} placeholder="Property Name" className={`w-full rounded-xl border px-3 py-2 font-semibold ${inputCls}`} />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">City</label>
+                    <input value={hotel.settings.city} onChange={(e) => updateHotelSettings({ city: e.target.value })} placeholder="City" className={`w-full rounded-xl border px-3 py-2 ${inputCls}`} />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">UPI ID (for Dynamic Bill QR)</label>
+                    <input value={hotel.settings.upiId} onChange={(e) => updateHotelSettings({ upiId: e.target.value })} placeholder="UPI ID" className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`} />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Hotel GSTIN</label>
+                    <input value={hotel.settings.gstin} onChange={(e) => updateHotelSettings({ gstin: e.target.value })} placeholder="GSTIN" className={`w-full rounded-xl border px-3 py-2 font-mono ${inputCls}`} />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Avg OTA Commission %</label>
+                    <input type="number" value={hotel.settings.otaCommissionPct} onChange={(e) => updateHotelSettings({ otaCommissionPct: Number(e.target.value) || 20 })} placeholder="OTA Comm %" className={`w-full rounded-xl border px-3 py-2 ${inputCls}`} />
+                  </div>
+                  <div>
+                    <label className="mb-0.5 block text-[10px] font-bold text-slate-500">Google Review Link</label>
+                    <input value={hotel.settings.googleReviewUrl} onChange={(e) => updateHotelSettings({ googleReviewUrl: e.target.value })} placeholder="Google Review URL" className={`w-full rounded-xl border px-3 py-2 ${inputCls}`} />
+                  </div>
                 </div>
               </div>
 

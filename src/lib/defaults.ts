@@ -65,6 +65,45 @@ export const DEFAULT_BRAND: BrandSettings = {
   siteUrl: "https://scaleflow.in",
 };
 
+export interface ProductCategory {
+  id: "sales" | "team" | "hospitality";
+  label: string;
+  shortLabel: string;
+  tagline: string;
+  productIds: string[];
+}
+
+export const PRODUCT_CATEGORIES: ProductCategory[] = [
+  {
+    id: "sales",
+    label: "Sales & Growth",
+    shortLabel: "Sales & Growth",
+    tagline: "Capture leads, automate WhatsApp & rank on Google.",
+    productIds: ["sales-crm", "whatsapp-automation", "ai-seo-blog"],
+  },
+  {
+    id: "team",
+    label: "Team, HR & Attendance",
+    shortLabel: "Team & HR",
+    tagline: "Selfie+GPS attendance, voice tasks, payroll & HR letters.",
+    productIds: ["attendance", "hrm"],
+  },
+  {
+    id: "hospitality",
+    label: "Hospitality, Events & Venues",
+    shortLabel: "Hospitality & Events",
+    tagline: "QR event passes, Restaurant POS & Hotel PMS.",
+    productIds: ["qr-checkin", "restaurant-software", "hotel-management"],
+  },
+];
+
+export function getProductCategory(productId: string): ProductCategory {
+  return (
+    PRODUCT_CATEGORIES.find((cat) => cat.productIds.includes(productId)) ||
+    PRODUCT_CATEGORIES[0]
+  );
+}
+
 export const DEFAULT_PRODUCTS: ProductItem[] = [
   {
     id: "sales-crm",

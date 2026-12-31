@@ -20,25 +20,27 @@ export function normalizePhone(raw: string): string {
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
+function getIstDateKey(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 export function isToday(iso: string): boolean {
   if (!iso) return false;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return false;
-  const now = new Date();
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
+  return getIstDateKey(d) === getIstDateKey(new Date());
 }
 
 export function isOverdue(iso: string, stage: LeadStage): boolean {
   if (!iso || stage === "Won" || stage === "Lost") return false;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return false;
-  const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return d.getTime() < todayStart.getTime();
+  return getIstDateKey(d) < getIstDateKey(new Date());
 }
 
 export function daysSince(iso: string): number {

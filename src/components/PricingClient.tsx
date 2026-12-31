@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, FileText, Sparkles, Tag } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { PRODUCT_CATEGORIES } from "@/lib/defaults";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -89,38 +90,56 @@ export function PricingClient() {
             (18% GST extra with valid ITC invoice from {state.brand.legalEntity}.)
           </p>
 
-          {/* Product Selector Pills */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
-            {visibleProducts.map((p) => {
-              const selected = p.id === activeProduct?.id;
+          {/* Category-Grouped Product Selector Pills */}
+          <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-4 text-left md:grid-cols-3">
+            {PRODUCT_CATEGORIES.map((cat) => {
+              const catProducts = visibleProducts.filter((p) =>
+                cat.productIds.includes(p.id)
+              );
+              if (catProducts.length === 0) return null;
               return (
-                <button
-                  key={p.id}
-                  onClick={() => {
-                    setSelectedProductId(p.id);
-                    setAppliedCouponCode(null);
-                    setCouponMsg(null);
-                  }}
-                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition ${
-                    selected
-                      ? "brand-bg border-transparent text-white shadow-md shadow-indigo-500/20"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                  }`}
+                <div
+                  key={cat.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"
                 >
-                  <ProductIcon icon={p.icon} className="h-3.5 w-3.5" />
-                  <span>{p.shortTitle}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                      selected
-                        ? "bg-white/20 text-white"
-                        : p.status === "live"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-700"
-                    }`}
-                  >
-                    {p.status === "live" ? "Live" : "Soon"}
-                  </span>
-                </button>
+                  <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">
+                    {cat.label}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {catProducts.map((p) => {
+                      const selected = p.id === activeProduct?.id;
+                      return (
+                        <button
+                          key={p.id}
+                          onClick={() => {
+                            setSelectedProductId(p.id);
+                            setAppliedCouponCode(null);
+                            setCouponMsg(null);
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                            selected
+                              ? "brand-bg border-transparent text-white shadow-sm"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                          }`}
+                        >
+                          <ProductIcon icon={p.icon} className="h-3.5 w-3.5" />
+                          <span>{p.shortTitle}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                              selected
+                                ? "bg-white/20 text-white"
+                                : p.status === "live"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {p.status === "live" ? "Live" : "Soon"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </div>

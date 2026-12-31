@@ -836,7 +836,7 @@ export function CrmWorkspace() {
                             {q.status === "Approved" ? "Approved ✓" : `${q.views} views`}
                           </span>
                         </div>
-                        <p className={`mt-1 ${muted}`}>
+                        <p className={`mt-1 ${muted}`} suppressHydrationWarning>
                           #{q.quoteNumber} ·{" "}
                           {q.lastViewedAt ? `Seen ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
                         </p>
@@ -864,7 +864,7 @@ export function CrmWorkspace() {
                         >
                           <div>
                             <p className="font-bold">{l.name}</p>
-                            <p className={muted}>Idle {daysSince(l.lastActivityAt)}d · {l.assignedTo}</p>
+                            <p className={muted} suppressHydrationWarning>Idle {daysSince(l.lastActivityAt)}d · {l.assignedTo}</p>
                           </div>
                           <span className="font-extrabold text-rose-600">{formatINR(l.value)}</span>
                         </button>
@@ -1098,6 +1098,7 @@ export function CrmWorkspace() {
                                   {formatINR(lead.value)}
                                 </span>
                                 <span
+                                  suppressHydrationWarning
                                   className={`text-[10px] font-semibold ${
                                     overdue ? "text-rose-600" : muted
                                   }`}
@@ -1176,7 +1177,7 @@ export function CrmWorkspace() {
                           <td className="px-4 py-3 font-bold">{score.tier} ({score.score})</td>
                           <td className="px-4 py-3 font-bold text-emerald-600">{formatINR(l.value)}</td>
                           <td className="px-4 py-3">{l.assignedTo}</td>
-                          <td className="px-4 py-3">{formatDateTime(l.nextFollowUp)}</td>
+                          <td className="px-4 py-3" suppressHydrationWarning>{formatDateTime(l.nextFollowUp)}</td>
                           <td className="px-4 py-3">
                             <button
                               onClick={() => setSelectedLeadId(l.id)}
@@ -1229,7 +1230,7 @@ export function CrmWorkspace() {
                 </div>
 
                 {isOverdue(currentCallLead.nextFollowUp, currentCallLead.stage) && (
-                  <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" suppressHydrationWarning>
                     <AlertTriangle className="h-4 w-4" /> Overdue follow-up from{" "}
                     {formatDateTime(currentCallLead.nextFollowUp)}
                   </div>
@@ -1522,7 +1523,7 @@ export function CrmWorkspace() {
 
                     <div className="mt-4 border-y border-slate-200/30 py-3">
                       <p className="text-2xl font-extrabold">{formatINR(grand)}</p>
-                      <p className={`text-[11px] ${muted}`}>
+                      <p className={`text-[11px] ${muted}`} suppressHydrationWarning>
                         Incl. {q.gstPercent}% GST ·{" "}
                         {q.lastViewedAt ? `Opened ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
                       </p>
@@ -1925,7 +1926,7 @@ export function CrmWorkspace() {
                       }`}
                     >
                       <p className="font-medium">{a.text}</p>
-                      <p className={`mt-0.5 text-[10px] ${muted}`}>{formatDateTime(a.at)}</p>
+                      <p className={`mt-0.5 text-[10px] ${muted}`} suppressHydrationWarning>{formatDateTime(a.at)}</p>
                     </div>
                   ))}
                 </div>

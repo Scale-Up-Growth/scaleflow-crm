@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { PRODUCT_CATEGORIES } from "@/lib/defaults";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -56,6 +57,7 @@ const HOME_FAQS = [
 export function HomeClient() {
   const { state } = useAppStore();
   const [heroTab, setHeroTab] = useState<"voice" | "quote" | "whatsapp">("voice");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalConfig, setModalConfig] = useState<{
@@ -312,97 +314,144 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* 6-PRODUCT ECOSYSTEM GRID */}
+      {/* CATEGORIZED PRODUCT ECOSYSTEM */}
       <section id="products" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="brand-text text-xs font-bold uppercase tracking-widest">
-            One Platform · Modular Growth
-          </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            Every business tool you need — built in one calm design.
-          </h2>
-          <p className="mt-3 text-base text-slate-600">
-            Start with our flagship Sales CRM & WhatsApp AI today. Expand seamlessly as QR Check-In,
-            HRM, Restaurant AI, and Hotel Suite roll out — all under one login.
-          </p>
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className="brand-text text-xs font-bold uppercase tracking-widest">
+              One Platform · 3 Business Suites
+            </p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+              Every business tool you need — neatly grouped for your team.
+            </h2>
+            <p className="mt-3 text-base text-slate-600">
+              Pick the exact category your business runs — Sales &amp; Growth, Team &amp; HR, or Hospitality &amp; Events. Zero clutter, one calm design.
+            </p>
+          </div>
+
+          {/* Interactive Category Filter Pills */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setSelectedCategory("all")}
+              className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
+                selectedCategory === "all"
+                  ? "brand-bg border-transparent text-white shadow-sm"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              All Suites ({visibleProducts.length})
+            </button>
+            {PRODUCT_CATEGORIES.map((cat) => {
+              const count = visibleProducts.filter((p) => cat.productIds.includes(p.id)).length;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
+                    selectedCategory === cat.id
+                      ? "brand-bg border-transparent text-white shadow-sm"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {cat.shortLabel} ({count})
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {visibleProducts.map((product) => {
-            const isLive = product.status === "live";
+        <div className="mt-12 space-y-12">
+          {PRODUCT_CATEGORIES.filter(
+            (cat) => selectedCategory === "all" || selectedCategory === cat.id
+          ).map((cat) => {
+            const catProducts = visibleProducts.filter((p) => cat.productIds.includes(p.id));
+            if (catProducts.length === 0) return null;
             return (
-              <div
-                key={product.id}
-                className={`group flex flex-col rounded-2xl border bg-white p-6 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 ${
-                  isLive ? "border-indigo-200 ring-1 ring-indigo-100" : "border-slate-200"
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <span
-                    className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                      isLive
-                        ? "brand-bg text-white shadow-md shadow-indigo-500/20"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    <ProductIcon icon={product.icon} className="h-6 w-6" />
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                      isLive
-                        ? "bg-emerald-50 text-emerald-700"
-                        : product.status === "early_access"
-                        ? "bg-amber-50 text-amber-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {isLive
-                      ? "● Live Now"
-                      : product.status === "early_access"
-                      ? "Early Access"
-                      : "Coming Soon"}
-                  </span>
+              <div key={cat.id}>
+                <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 pb-3">
+                  <h3 className="text-xl font-extrabold text-slate-950">{cat.label}</h3>
+                  <p className="text-sm text-slate-500">{cat.tagline}</p>
                 </div>
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {catProducts.map((product) => {
+                    const isLive = product.status === "live";
+                    return (
+                      <div
+                        key={product.id}
+                        className={`group flex flex-col rounded-2xl border bg-white p-6 transition hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/5 ${
+                          isLive ? "border-indigo-200 ring-1 ring-indigo-100" : "border-slate-200"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <span
+                            className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+                              isLive
+                                ? "brand-bg text-white shadow-md shadow-indigo-500/20"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            <ProductIcon icon={product.icon} className="h-6 w-6" />
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              isLive
+                                ? "bg-emerald-50 text-emerald-700"
+                                : product.status === "early_access"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {isLive
+                              ? "● Live Now"
+                              : product.status === "early_access"
+                              ? "Early Access"
+                              : "Coming Soon"}
+                          </span>
+                        </div>
 
-                <h3 className="mt-5 text-xl font-bold text-slate-950">{product.name}</h3>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">
-                  {product.description}
-                </p>
+                        <h4 className="mt-5 text-xl font-bold text-slate-950">{product.name}</h4>
+                        <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">
+                          {product.description}
+                        </p>
 
-                <div className="mt-6 flex items-center gap-3 pt-2">
-                  <Link
-                    href={`/${product.slug}`}
-                    className="brand-text inline-flex items-center gap-1 text-sm font-semibold hover:underline"
-                  >
-                    Learn more <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  {isLive ? (
-                    <Link
-                      href={
-                        product.id === "qr-checkin"
-                          ? "/qr-app"
-                          : product.id === "attendance"
-                          ? "/attendance-app"
-                          : product.id === "hrm"
-                          ? "/hrm-app"
-                          : product.id === "restaurant-software"
-                          ? "/restaurant-app"
-                          : product.id === "hotel-management"
-                          ? "/hotel-app"
-                          : "/app"
-                      }
-                      className="ml-auto rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
-                    >
-                      Try Live
-                    </Link>
-                  ) : (
-                    <button
-                      onClick={() => openModal("Waitlist", product.name)}
-                      className="ml-auto rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      Join Waitlist
-                    </button>
-                  )}
+                        <div className="mt-6 flex items-center gap-3 pt-2">
+                          <Link
+                            href={`/${product.slug}`}
+                            className="brand-text inline-flex items-center gap-1 text-sm font-semibold hover:underline"
+                          >
+                            Learn more <ArrowRight className="h-4 w-4" />
+                          </Link>
+                          {isLive ? (
+                            <Link
+                              href={
+                                product.id === "qr-checkin"
+                                  ? "/qr-app"
+                                  : product.id === "attendance"
+                                  ? "/attendance-app"
+                                  : product.id === "hrm"
+                                  ? "/hrm-app"
+                                  : product.id === "restaurant-software"
+                                  ? "/restaurant-app"
+                                  : product.id === "hotel-management"
+                                  ? "/hotel-app"
+                                  : "/app"
+                              }
+                              className="ml-auto rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                            >
+                              Try Live
+                            </Link>
+                          ) : (
+                            <button
+                              onClick={() => openModal("Waitlist", product.name)}
+                              className="ml-auto rounded-lg border border-slate-200 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                              Join Waitlist
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );

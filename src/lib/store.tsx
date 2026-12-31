@@ -817,39 +817,47 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       actType: LeadActivity["type"] = "note"
     ) => {
       const now = new Date().toISOString();
-      let updatedLead: Lead | null = null;
+      const existing = state.leads.find((l) => l.id === id);
+      const nextAct = activityText
+        ? { id: makeId("act"), type: actType, text: activityText, at: now }
+        : null;
+      const computedLead: Lead | null = existing
+        ? {
+            ...existing,
+            ...patch,
+            lastActivityAt: now,
+            activities: nextAct ? [nextAct, ...existing.activities] : existing.activities,
+          }
+        : null;
+
       setState((prev) => ({
         ...prev,
         leads: prev.leads.map((l) => {
           if (l.id !== id) return l;
-          const nextActivities = activityText
-            ? [{ id: makeId("act"), type: actType, text: activityText, at: now }, ...l.activities]
-            : l.activities;
-          updatedLead = {
+          return {
             ...l,
             ...patch,
             lastActivityAt: now,
-            activities: nextActivities,
+            activities: nextAct ? [nextAct, ...l.activities] : l.activities,
           };
-          return updatedLead;
         }),
       }));
 
       const sb = getSupabaseClient();
-      if (sb && auth.workspaceId && auth.cloudStatus === "connected" && updatedLead) {
-        void sb.from("leads").upsert(leadToRow(updatedLead, auth.workspaceId));
+      if (sb && auth.workspaceId && auth.cloudStatus === "connected" && computedLead) {
+        void sb.from("leads").upsert(leadToRow(computedLead, auth.workspaceId));
       }
 
       // Auto-send Meta CAPI signal when lead stage moves to a mapped event!
       const cfg = state.metaAds || DEFAULT_META_ADS_CONFIG;
       if (
-        updatedLead &&
+        computedLead &&
         patch.stage &&
         cfg.enabled &&
         cfg.autoSyncOnStageChange &&
         cfg.stageEventMap?.[patch.stage]
       ) {
-        const targetLead = updatedLead as Lead;
+        const targetLead = computedLead;
         const evName = cfg.stageEventMap[patch.stage]!;
         void fetch("/api/meta/capi", {
           method: "POST",
@@ -895,7 +903,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           .catch(() => undefined);
       }
     },
-    [auth.workspaceId, auth.cloudStatus, state.metaAds, state.brand.brandName]
+    [auth.workspaceId, auth.cloudStatus, state.leads, state.metaAds, state.brand.brandName]
   );
 
   const deleteLead = useCallback(

@@ -142,6 +142,9 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
     } else if (def.id === "restaurant-software" && (saved.status === "early_access" || saved.status === "coming_soon")) {
       // Auto-activate Restaurant AI & POS Live Now (unless owner hid it)
       result.push({ ...def, status: "live" });
+    } else if (def.id === "hotel-management" && (saved.status === "early_access" || saved.status === "coming_soon")) {
+      // Auto-activate Hotel Management Suite Live Now (unless owner hid it)
+      result.push({ ...def, status: "live" });
     } else {
       result.push(saved);
     }

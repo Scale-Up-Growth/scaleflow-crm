@@ -298,6 +298,9 @@ export function RestaurantWorkspace() {
             <Link href="/hrm-app" className="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 lg:inline-flex">
               HRM ↗
             </Link>
+            <Link href="/hotel-app" className="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 lg:inline-flex">
+              Hotel ↗
+            </Link>
             <button
               onClick={() => setDark((d) => !d)}
               className={`rounded-lg border p-2 ${

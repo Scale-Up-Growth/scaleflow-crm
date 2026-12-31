@@ -5,6 +5,7 @@ import { QrStoreProvider } from "@/lib/qr-store";
 import { AttendanceStoreProvider } from "@/lib/attendance-store";
 import { HrmStoreProvider } from "@/lib/hrm-store";
 import { RestaurantStoreProvider } from "@/lib/restaurant-store";
+import { HotelStoreProvider } from "@/lib/hotel-store";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -38,7 +39,9 @@ export default function RootLayout({
           <QrStoreProvider>
             <AttendanceStoreProvider>
               <HrmStoreProvider>
-                <RestaurantStoreProvider>{children}</RestaurantStoreProvider>
+                <RestaurantStoreProvider>
+                  <HotelStoreProvider>{children}</HotelStoreProvider>
+                </RestaurantStoreProvider>
               </HrmStoreProvider>
             </AttendanceStoreProvider>
           </QrStoreProvider>

@@ -387,6 +387,8 @@ export function HomeClient() {
                           ? "/hrm-app"
                           : product.id === "restaurant-software"
                           ? "/restaurant-app"
+                          : product.id === "hotel-management"
+                          ? "/hotel-app"
                           : "/app"
                       }
                       className="ml-auto rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"

@@ -411,26 +411,34 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     shortTitle: "Hotel Suite",
     tagline: "Direct bookings, QR guest check-in, housekeeping, and upsells.",
     description:
-      "All-in-one PMS crafted for boutique hotels, resorts, and homestays — cut OTA commissions with direct WhatsApp bookings and smooth contactless check-ins.",
-    status: "early_access",
+      "All-in-one Indian Hotel PMS: Visual Room Rack & 7-day Tape Chart, Hourly Micro-Stays, Smart Paste OTA + Free iCal sync, Wedding Group Blocks, Auto-GST Folio with Dynamic UPI QR & Built-in Google Review Shield.",
+    status: "live",
     icon: "hotel",
-    badgeText: "Early Access",
+    badgeText: "Live Now",
     features: [
       {
-        title: "Visual Room Calendar & Billing",
-        desc: "Manage reservations, walk-ins, extra beds, GST folios, and advance payments effortlessly.",
+        title: "Room Rack, 7-Day Tape Chart & Hourly Stays",
+        desc: "Live occupancy map, Weekend/Peak rate switcher, and Nightly or 3h/6h Day-Use stays with zero double booking.",
       },
       {
-        title: "QR Guest Check-In & ID Upload",
-        desc: "Skip front-desk queues with fast pre-arrival WhatsApp check-in and digital guest register.",
+        title: "Smart Paste OTA + Free iCal & Direct Link",
+        desc: "Auto-import MakeMyTrip/Booking.com SMS, export free .ics feeds & capture 0% commission direct bookings (/book-room).",
       },
       {
-        title: "Direct WhatsApp Booking Engine",
-        desc: "Turn Google and Instagram enquiries into commission-free direct bookings.",
+        title: "Auto GST-Slab Folio, UPI QR & Review Shield",
+        desc: "CGST/SGST tax invoices, B2B GSTIN, exact-amount UPI QR & interactive Bill-End Google 5★ Review Shield.",
       },
       {
-        title: "Housekeeping & Room Service",
-        desc: "Track dirty/clean/maintenance status in real time with staff WhatsApp alerts.",
+        title: "Wedding & Corporate Group Blocks",
+        desc: "Block multiple rooms in 1 click with master group billing, advance tracking & WhatsApp confirmations.",
+      },
+      {
+        title: "Housekeeping, Maintenance & Lost & Found",
+        desc: "Auto-Dirty on checkout, 1-tap Ready updates & Lost & Found alerts on WhatsApp.",
+      },
+      {
+        title: "Police / Form-C CSV & Agent Commission Khata",
+        desc: "FRRO Form-C foreign guest alerts, 1-click Police Register CSV & cab/travel agent payout ledger.",
       },
     ],
     useCases: [

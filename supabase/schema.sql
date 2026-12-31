@@ -578,3 +578,33 @@ create policy "restaurant_workspaces_owner_all"
   );
 
 grant select, insert, update, delete on public.restaurant_workspaces to authenticated;
+
+-- 18. Hotel Management Suite (PMS) Workspace Data (Optional Cloud Sync)
+create table if not exists public.hotel_workspaces (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
+alter table public.hotel_workspaces enable row level security;
+
+drop policy if exists "hotel_workspaces_owner_all" on public.hotel_workspaces;
+create policy "hotel_workspaces_owner_all"
+  on public.hotel_workspaces for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  );
+
+grant select, insert, update, delete on public.hotel_workspaces to authenticated;

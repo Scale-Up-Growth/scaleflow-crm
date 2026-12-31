@@ -317,6 +317,8 @@ export function PricingClient() {
                           ? "/hrm-app"
                           : activeProduct.id === "restaurant-software"
                           ? "/restaurant-app"
+                          : activeProduct.id === "hotel-management"
+                          ? "/hotel-app"
                           : "/app"
                       }
                       className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"

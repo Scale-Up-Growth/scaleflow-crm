@@ -128,11 +128,77 @@ export interface ParsedVoiceLead {
   name: string;
   company: string;
   phone: string;
+  email: string;
   city: string;
   value: number;
   nextFollowUp: string;
   stage: LeadStage;
   notes: string;
+}
+
+export interface WhatsAppQuickTemplate {
+  id: string;
+  label: string;
+  hinglish: string;
+  english: string;
+}
+
+export const WHATSAPP_QUICK_TEMPLATES: WhatsAppQuickTemplate[] = [
+  {
+    id: "welcome",
+    label: "Instant Welcome",
+    hinglish:
+      "Namaste {name} ji! {brand} se baat kar raha hoon. Aapki enquiry mili hai — aapka requirement samajhne ke liye kya aaj 5 min call kar sakte hain?",
+    english:
+      "Hello {name}, thank you for contacting {brand}. We received your enquiry — would today be a good time for a quick 5-minute call?",
+  },
+  {
+    id: "missed_call",
+    label: "Missed Call Follow-up",
+    hinglish:
+      "Hi {name} ji, humne aapko abhi call kiya tha par connect nahi ho paya. Jab aap free hon toh bas reply kar dein ya call back time bata dein!",
+    english:
+      "Hi {name}, we tried reaching you a moment ago regarding your enquiry with {brand}. Please let us know a convenient time to call you back.",
+  },
+  {
+    id: "quote_followup",
+    label: "Quotation Check-in",
+    hinglish:
+      "Namaste {name} ji! Aapko {value} ka quotation share kiya tha. Koi doubt, modification ya delivery timeline sawal ho toh bataiye — main turant help karta hoon!",
+    english:
+      "Hello {name}, checking in on the quotation ({value}) sent by {brand}. Happy to clarify pricing, customization, or delivery timelines anytime.",
+  },
+  {
+    id: "gentle_reminder",
+    label: "Gentle Reminder",
+    hinglish:
+      "Hi {name} ji, bas ek friendly reminder tha aapke requirement ({value}) ke baare mein. Kya hum is week next step plan karein?",
+    english:
+      "Hi {name}, sending a quick friendly reminder regarding your requirement ({value}). Should we plan the next step this week?",
+  },
+  {
+    id: "closing",
+    label: "Payment / Closing",
+    hinglish:
+      "Great news {name} ji! Aapka slot/order ({value}) ready hai. Final confirmation aur GST invoice ke liye bas 'CONFIRM' reply kar dein!",
+    english:
+      "Hi {name}, everything is set for your order ({value}) with {brand}. Reply 'CONFIRM' and we will share the GST invoice and onboarding details right away.",
+  },
+];
+
+export function fillWhatsAppTemplate(
+  template: WhatsAppQuickTemplate,
+  lead: Lead,
+  lang: "hinglish" | "english",
+  brandName: string
+): string {
+  const firstName = lead.name.split(" ")[0] || "Sir/Ma'am";
+  const raw = lang === "hinglish" ? template.hinglish : template.english;
+  return raw
+    .replaceAll("{name}", firstName)
+    .replaceAll("{brand}", brandName)
+    .replaceAll("{value}", lead.value > 0 ? formatINR(lead.value) : "your proposal")
+    .replaceAll("{company}", lead.company || "");
 }
 
 const INDIAN_CITIES = [
@@ -179,6 +245,22 @@ export function parseHinglishVoiceLead(rawText: string): ParsedVoiceLead {
   // Phone
   const phoneMatch = text.match(/(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5}|[6-9]\d{9})/);
   const phone = phoneMatch ? phoneMatch[1].replace(/\D/g, "") : "";
+
+  // Email
+  const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+  const email = emailMatch ? emailMatch[0].toLowerCase() : "";
+
+  // Company heuristic (handles "Pvt Ltd", "Enterprises", "Traders", "Company: X", etc.)
+  let company = "";
+  const labeledComp = text.match(/(?:company|firm|business|org)\s*[:=-]\s*([^\n,;]+)/i);
+  if (labeledComp) {
+    company = labeledComp[1].trim();
+  } else {
+    const suffixMatch = text.match(
+      /([A-Z][A-Za-z0-9&.'-]*(?:\s+[A-Z][A-Za-z0-9&.'-]*){0,3}\s+(?:Pvt\.?\s*Ltd\.?|LLP|Enterprises|Traders|Developers|Builders|Hotels?|Resorts?|Studio|Clinic|Kitchens|Interiors|Appliances|Agency|Solutions|Industries|Exports|Foods|Mart))/i
+    );
+    if (suffixMatch) company = suffixMatch[1].trim();
+  }
 
   // Value: supports "2 lakh", "1.5 L", "50k", "75 hazar", "1 crore", "50000"
   let value = 0;
@@ -268,8 +350,9 @@ export function parseHinglishVoiceLead(rawText: string): ParsedVoiceLead {
 
   return {
     name,
-    company: "",
+    company,
     phone,
+    email,
     city,
     value,
     nextFollowUp,

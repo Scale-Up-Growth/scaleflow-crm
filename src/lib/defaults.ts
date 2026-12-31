@@ -1586,4 +1586,5 @@ export const DEFAULT_APP_STATE: AppState = {
   blogPosts: DEFAULT_BLOG_POSTS,
   whatsappAutoWelcome: true,
   whatsappDripEnabled: true,
+  monthlyTarget: 1000000,
 };

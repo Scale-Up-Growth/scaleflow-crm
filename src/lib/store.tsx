@@ -101,6 +101,9 @@ interface AppStoreContextValue {
   saveBlogPost: (post: BlogPost) => void;
   deleteBlogPost: (slug: string) => void;
   switchIndustryPreset: (preset: IndustryPreset) => void;
+  addTeamMember: (name: string, role: string) => void;
+  removeTeamMember: (id: string) => void;
+  setMonthlyTarget: (amount: number) => void;
   resetDemoData: () => void;
 }
 
@@ -1233,6 +1236,44 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     [auth.workspaceId, auth.cloudStatus]
   );
 
+  const addTeamMember = useCallback(
+    (name: string, role: string) => {
+      const member: TeamMember = {
+        id: makeId("tm"),
+        name: name.trim(),
+        role: role.trim() || "Sales Rep",
+      };
+      setState((prev) => {
+        const nextTeam = [...prev.team, member];
+        const sb = getSupabaseClient();
+        if (sb && auth.workspaceId && auth.cloudStatus === "connected") {
+          void sb.from("workspaces").update({ team: nextTeam }).eq("id", auth.workspaceId);
+        }
+        return { ...prev, team: nextTeam };
+      });
+    },
+    [auth.workspaceId, auth.cloudStatus]
+  );
+
+  const removeTeamMember = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        if (prev.team.length <= 1) return prev;
+        const nextTeam = prev.team.filter((m) => m.id !== id);
+        const sb = getSupabaseClient();
+        if (sb && auth.workspaceId && auth.cloudStatus === "connected") {
+          void sb.from("workspaces").update({ team: nextTeam }).eq("id", auth.workspaceId);
+        }
+        return { ...prev, team: nextTeam };
+      });
+    },
+    [auth.workspaceId, auth.cloudStatus]
+  );
+
+  const setMonthlyTarget = useCallback((amount: number) => {
+    setState((prev) => ({ ...prev, monthlyTarget: Math.max(0, Math.round(amount) || 0) }));
+  }, []);
+
   const resetDemoData = useCallback(() => {
     setState(DEFAULT_APP_STATE);
     try {
@@ -1275,6 +1316,9 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         saveBlogPost,
         deleteBlogPost,
         switchIndustryPreset,
+        addTeamMember,
+        removeTeamMember,
+        setMonthlyTarget,
         resetDemoData,
       }}
     >

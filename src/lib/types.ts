@@ -196,4 +196,5 @@ export interface AppState {
   blogPosts: BlogPost[];
   whatsappAutoWelcome: boolean;
   whatsappDripEnabled: boolean;
+  monthlyTarget?: number;
 }

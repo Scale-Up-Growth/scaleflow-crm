@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Check,
   CheckCircle2,
+  ClipboardPaste,
   Copy,
   Download,
   ExternalLink,
@@ -25,14 +27,18 @@ import {
   Search,
   Sparkles,
   Sun,
+  Target,
   Trash2,
   Upload,
+  Users,
   Webhook,
   X,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import {
   computeLeadScore,
+  daysSince,
+  fillWhatsAppTemplate,
   formatDateTime,
   formatINR,
   formatShortDate,
@@ -41,9 +47,11 @@ import {
   isOverdue,
   isToday,
   LEAD_STAGES,
+  WHATSAPP_QUICK_TEMPLATES,
 } from "@/lib/helpers";
 import type { IndustryPreset, Lead, LeadSource, LeadStage } from "@/lib/types";
 import { VoiceLeadModal } from "./VoiceLeadModal";
+import { SmartPasteModal } from "./SmartPasteModal";
 import { QuoteModal } from "./QuoteModal";
 
 type WorkspaceTab =
@@ -52,7 +60,19 @@ type WorkspaceTab =
   | "calling"
   | "whatsapp"
   | "quotes"
+  | "team"
   | "integrations";
+
+type QuickFilter = "all" | "hot" | "overdue" | "today" | "stuck";
+
+function makeOffsetIso(hoursOffset: number, forceHour?: number): string {
+  const d = new Date(Date.now() + hoursOffset * 3600000);
+  if (forceHour !== undefined) d.setHours(forceHour, 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
 
 export function CrmWorkspace() {
   const {
@@ -68,6 +88,9 @@ export function CrmWorkspace() {
     setWhatsappSettings,
     createQuotation,
     switchIndustryPreset,
+    addTeamMember,
+    removeTeamMember,
+    setMonthlyTarget,
   } = useAppStore();
 
   const [tab, setTab] = useState<WorkspaceTab>("dashboard");
@@ -75,11 +98,20 @@ export function CrmWorkspace() {
   const [pipelineView, setPipelineView] = useState<"kanban" | "list">("kanban");
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("All");
+  const [repFilter, setRepFilter] = useState<string>("All");
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
+  const [dragLeadId, setDragLeadId] = useState<string | null>(null);
+  const [dragOverStage, setDragOverStage] = useState<LeadStage | null>(null);
+
   const [digestLang, setDigestLang] = useState<"hinglish" | "english">("hinglish");
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetInput, setTargetInput] = useState(String(state.monthlyTarget || 1000000));
+
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState("");
 
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -88,13 +120,12 @@ export function CrmWorkspace() {
   const [newName, setNewName] = useState("");
   const [newCompany, setNewCompany] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [newCity, setNewCity] = useState("");
   const [newValue, setNewValue] = useState(50000);
   const [newSource, setNewSource] = useState<LeadSource>("Manual");
   const [newStage, setNewStage] = useState<LeadStage>("New Lead");
-  const [newFollowUp, setNewFollowUp] = useState(
-    new Date(Date.now() + 86400000).toISOString().slice(0, 16)
-  );
+  const [newFollowUp, setNewFollowUp] = useState(() => makeOffsetIso(24, 11));
   const [newNotes, setNewNotes] = useState("");
 
   // Calling queue index
@@ -104,6 +135,11 @@ export function CrmWorkspace() {
   const [waLeadId, setWaLeadId] = useState(state.leads[0]?.id || "");
   const [waTone, setWaTone] = useState<"polite" | "value" | "urgent">("polite");
   const [waLang, setWaLang] = useState<"hinglish" | "english">("hinglish");
+  const [waDraft, setWaDraft] = useState("");
+
+  // Team management form
+  const [memberName, setMemberName] = useState("");
+  const [memberRole, setMemberRole] = useState("Inside Sales");
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -121,16 +157,23 @@ export function CrmWorkspace() {
     () => activeLeads.reduce((s, l) => s + l.value, 0),
     [activeLeads]
   );
-  const wonValue = useMemo(
-    () => state.leads.filter((l) => l.stage === "Won").reduce((s, l) => s + l.value, 0),
-    [state.leads]
-  );
+  const wonLeads = useMemo(() => state.leads.filter((l) => l.stage === "Won"), [state.leads]);
+  const wonValue = useMemo(() => wonLeads.reduce((s, l) => s + l.value, 0), [wonLeads]);
+  const monthlyTarget = state.monthlyTarget || 1000000;
+  const targetPct = Math.min(100, Math.round((wonValue / Math.max(1, monthlyTarget)) * 100));
+  const conversionRate =
+    state.leads.length > 0 ? Math.round((wonLeads.length / state.leads.length) * 100) : 0;
+
   const todayFollowUps = useMemo(
     () => activeLeads.filter((l) => isToday(l.nextFollowUp)),
     [activeLeads]
   );
   const overdueFollowUps = useMemo(
     () => activeLeads.filter((l) => isOverdue(l.nextFollowUp, l.stage)),
+    [activeLeads]
+  );
+  const stuckDeals = useMemo(
+    () => activeLeads.filter((l) => daysSince(l.lastActivityAt) >= 4),
     [activeLeads]
   );
   const hotLeads = useMemo(
@@ -146,16 +189,23 @@ export function CrmWorkspace() {
   const filteredLeads = useMemo(() => {
     return state.leads.filter((l) => {
       if (stageFilter !== "All" && l.stage !== stageFilter) return false;
+      if (repFilter !== "All" && l.assignedTo !== repFilter) return false;
+      if (quickFilter === "hot" && computeLeadScore(l).tier !== "Hot") return false;
+      if (quickFilter === "overdue" && !isOverdue(l.nextFollowUp, l.stage)) return false;
+      if (quickFilter === "today" && !isToday(l.nextFollowUp)) return false;
+      if (quickFilter === "stuck" && (l.stage === "Won" || l.stage === "Lost" || daysSince(l.lastActivityAt) < 4))
+        return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
         l.name.toLowerCase().includes(q) ||
         l.company.toLowerCase().includes(q) ||
         l.city.toLowerCase().includes(q) ||
-        l.phone.includes(q)
+        l.phone.includes(q) ||
+        l.email.toLowerCase().includes(q)
       );
     });
-  }, [state.leads, search, stageFilter]);
+  }, [state.leads, search, stageFilter, repFilter, quickFilter]);
 
   const callingQueue = useMemo(() => {
     return [...activeLeads].sort((a, b) => {
@@ -169,13 +219,20 @@ export function CrmWorkspace() {
   const selectedLead = state.leads.find((l) => l.id === selectedLeadId) || null;
   const waLead = state.leads.find((l) => l.id === waLeadId) || state.leads[0];
 
+  // Auto-sync editable WhatsApp draft when lead / tone / lang changes
+  useEffect(() => {
+    if (waLead) {
+      setWaDraft(generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName));
+    }
+  }, [waLead?.id, waTone, waLang, state.brand.brandName]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleAddLeadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const res = addLead({
       name: newName.trim(),
       company: newCompany.trim(),
       phone: newPhone.trim(),
-      email: "",
+      email: newEmail.trim(),
       city: newCity.trim(),
       source: newSource,
       stage: newStage,
@@ -191,6 +248,7 @@ export function CrmWorkspace() {
     setNewName("");
     setNewCompany("");
     setNewPhone("");
+    setNewEmail("");
     setNewCity("");
     setNewNotes("");
     showToast(`Lead saved & assigned to ${res.lead?.assignedTo}!`);
@@ -210,6 +268,22 @@ export function CrmWorkspace() {
     a.click();
     URL.revokeObjectURL(url);
     showToast("CSV exported successfully!");
+  };
+
+  const handleDownloadSampleCsv = () => {
+    const sample = [
+      "Name,Company,Phone,City,Source,Stage,Value",
+      "Amit Gupta,Gupta Traders,9810011223,Delhi,IndiaMART,New Lead,120000",
+      "Kavita Rao,Rao Interiors,9820022334,Pune,Facebook Ads,New Lead,250000",
+    ].join("\n");
+    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sample-leads-template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Sample CSV template downloaded!");
   };
 
   const handleImportCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -270,9 +344,32 @@ export function CrmWorkspace() {
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
-  const surface = dark ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-200 text-slate-900";
+  const advanceStage = (lead: Lead, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const idx = LEAD_STAGES.indexOf(lead.stage);
+    if (idx >= 0 && idx < LEAD_STAGES.indexOf("Won")) {
+      const nextStage = LEAD_STAGES[idx + 1];
+      updateLead(lead.id, { stage: nextStage }, `Advanced stage to ${nextStage}`, "stage");
+      showToast(`${lead.name} moved to ${nextStage}`);
+    }
+  };
+
+  const logOutcome = (lead: Lead, outcome: string, advance = false) => {
+    addLeadActivity(lead.id, "call", `Call Outcome: ${outcome}`);
+    if (advance && lead.stage === "New Lead") {
+      updateLead(lead.id, { stage: "Contacted" }, "Auto-moved to Contacted", "stage");
+    }
+    showToast(`Logged: ${outcome}`);
+  };
+
+  const surface = dark
+    ? "bg-slate-900 border-slate-800 text-slate-100"
+    : "bg-white border-slate-200 text-slate-900";
   const muted = dark ? "text-slate-400" : "text-slate-500";
   const shellBg = dark ? "bg-slate-950 text-slate-100" : "bg-[#f8fafc] text-slate-900";
+  const inputCls = dark
+    ? "border-slate-700 bg-slate-950 text-white"
+    : "border-slate-200 bg-white text-slate-900";
 
   return (
     <div className={`min-h-screen ${shellBg}`}>
@@ -307,21 +404,20 @@ export function CrmWorkspace() {
               <div className="leading-none">
                 <span className="block text-sm font-extrabold">{state.brand.brandName} CRM</span>
                 <span className={`text-[10px] font-medium ${muted}`}>
-                  Live Interactive Demo · Unlimited Users
+                  Unlimited Users · AI Sales Workspace
                 </span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Industry Template Switcher */}
             <select
               value={state.industryPreset}
               onChange={(e) => {
                 switchIndustryPreset(e.target.value as IndustryPreset);
                 showToast("Industry sample workspace loaded!");
               }}
-              className={`hidden rounded-lg border px-2.5 py-1.5 text-xs font-semibold sm:block ${
+              className={`hidden rounded-lg border px-2.5 py-1.5 text-xs font-semibold lg:block ${
                 dark
                   ? "border-slate-700 bg-slate-900 text-slate-200"
                   : "border-slate-200 bg-slate-50 text-slate-700"
@@ -332,6 +428,19 @@ export function CrmWorkspace() {
               <option value="agency">Template: Digital Agency</option>
               <option value="hospitality">Template: Hotel / Events</option>
             </select>
+
+            <button
+              onClick={() => setPasteOpen(true)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
+                dark
+                  ? "border-emerald-700/60 bg-emerald-950/50 text-emerald-300"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              }`}
+              title="Paste WhatsApp or IndiaMART message"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Paste Lead</span>
+            </button>
 
             <button
               onClick={() => setVoiceOpen(true)}
@@ -350,7 +459,7 @@ export function CrmWorkspace() {
               }`}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Add Lead</span>
+              <span className="hidden sm:inline">Add</span>
             </button>
 
             <button
@@ -376,6 +485,7 @@ export function CrmWorkspace() {
               { id: "calling", label: "Power Calling", icon: PhoneCall },
               { id: "whatsapp", label: "WhatsApp AI", icon: MessageCircle },
               { id: "quotes", label: "Live Quotations", icon: FileText },
+              { id: "team", label: `Team (${state.team.length})`, icon: Users },
               { id: "integrations", label: "Lead Capture", icon: Webhook },
             ] as const
           ).map((item) => (
@@ -419,7 +529,7 @@ export function CrmWorkspace() {
           {auth.user && auth.cloudStatus === "connected" ? (
             <>
               <span className="font-semibold">
-                ● Cloud Synced ({auth.user.email}) — Leads & quotes save live in Supabase!
+                ● Cloud Synced ({auth.user.email}) — Leads, team & quotes save live in Supabase!
               </span>
               <button
                 onClick={() => signOut()}
@@ -430,7 +540,7 @@ export function CrmWorkspace() {
             </>
           ) : auth.cloudStatus === "setup_needed" ? (
             <span className="font-semibold">
-              ⚠ Supabase connected, run <code>supabase/schema.sql</code> in SQL Editor once to enable cloud sync.
+              ⚠ Supabase connected, run <code>supabase/schema.sql</code> once in SQL Editor to enable cloud sync.
             </span>
           ) : (
             <>
@@ -444,10 +554,7 @@ export function CrmWorkspace() {
                 >
                   Sign In
                 </Link>
-                <Link
-                  href="/signup"
-                  className="brand-bg rounded-lg px-3 py-1 font-bold text-white"
-                >
+                <Link href="/signup" className="brand-bg rounded-lg px-3 py-1 font-bold text-white">
                   Create Free Account →
                 </Link>
               </div>
@@ -459,34 +566,79 @@ export function CrmWorkspace() {
         {tab === "dashboard" && (
           <div className="space-y-6">
             {/* KPI Cards */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
               <div className={`rounded-2xl border p-5 ${surface}`}>
                 <p className={`text-xs font-semibold uppercase ${muted}`}>Active Pipeline</p>
-                <p className="mt-2 text-2xl font-extrabold sm:text-3xl">{formatINR(pipelineValue)}</p>
+                <p className="mt-2 text-2xl font-extrabold">{formatINR(pipelineValue)}</p>
                 <p className={`mt-1 text-xs ${muted}`}>{activeLeads.length} open deals</p>
               </div>
               <div className={`rounded-2xl border p-5 ${surface}`}>
                 <p className={`text-xs font-semibold uppercase ${muted}`}>Closed Won</p>
-                <p className="mt-2 text-2xl font-extrabold text-emerald-600 sm:text-3xl">
-                  {formatINR(wonValue)}
-                </p>
-                <p className={`mt-1 text-xs ${muted}`}>
-                  {state.leads.filter((l) => l.stage === "Won").length} won deals
-                </p>
+                <p className="mt-2 text-2xl font-extrabold text-emerald-600">{formatINR(wonValue)}</p>
+                <p className={`mt-1 text-xs ${muted}`}>{wonLeads.length} won deals</p>
               </div>
               <div className={`rounded-2xl border p-5 ${surface}`}>
-                <p className={`text-xs font-semibold uppercase ${muted}`}>Today&apos;s Follow-ups</p>
-                <p className="mt-2 text-2xl font-extrabold text-indigo-600 sm:text-3xl">
-                  {todayFollowUps.length}
-                </p>
-                <p className={`mt-1 text-xs ${muted}`}>Ready in Power Calling</p>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Win Rate</p>
+                <p className="mt-2 text-2xl font-extrabold text-indigo-600">{conversionRate}%</p>
+                <p className={`mt-1 text-xs ${muted}`}>Total {state.leads.length} leads</p>
               </div>
               <div className={`rounded-2xl border p-5 ${surface}`}>
-                <p className={`text-xs font-semibold uppercase ${muted}`}>Overdue Alerts</p>
-                <p className="mt-2 text-2xl font-extrabold text-rose-600 sm:text-3xl">
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Due Today</p>
+                <p className="mt-2 text-2xl font-extrabold">{todayFollowUps.length}</p>
+                <p className={`mt-1 text-xs ${muted}`}>Ready in Calling Queue</p>
+              </div>
+              <div className={`col-span-2 rounded-2xl border p-5 lg:col-span-1 ${surface}`}>
+                <p className={`text-xs font-semibold uppercase ${muted}`}>Overdue</p>
+                <p className="mt-2 text-2xl font-extrabold text-rose-600">
                   {overdueFollowUps.length}
                 </p>
-                <p className={`mt-1 text-xs ${muted}`}>Needs immediate call</p>
+                <p className={`mt-1 text-xs ${muted}`}>{stuckDeals.length} stuck 4d+</p>
+              </div>
+            </div>
+
+            {/* Monthly Revenue Target Meter */}
+            <div className={`rounded-2xl border p-5 ${surface}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Target className="h-5 w-5 text-emerald-600" />
+                  <h2 className="text-sm font-extrabold">Monthly Revenue Target</h2>
+                </div>
+                {editingTarget ? (
+                  <div className="flex items-center gap-2 text-xs">
+                    <input
+                      type="number"
+                      value={targetInput}
+                      onChange={(e) => setTargetInput(e.target.value)}
+                      className={`w-28 rounded-lg border px-2 py-1 font-bold ${inputCls}`}
+                    />
+                    <button
+                      onClick={() => {
+                        setMonthlyTarget(Number(targetInput) || 1000000);
+                        setEditingTarget(false);
+                        showToast("Monthly revenue target updated!");
+                      }}
+                      className="brand-bg rounded-lg px-2.5 py-1 font-bold text-white"
+                    >
+                      Save
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setTargetInput(String(monthlyTarget));
+                      setEditingTarget(true);
+                    }}
+                    className="brand-text text-xs font-bold hover:underline"
+                  >
+                    {formatINR(wonValue)} / {formatINR(monthlyTarget)} ({targetPct}%) · Edit
+                  </button>
+                )}
+              </div>
+              <div className={`mt-3 h-3 w-full overflow-hidden rounded-full ${dark ? "bg-slate-800" : "bg-slate-100"}`}>
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
+                  style={{ width: `${targetPct}%` }}
+                />
               </div>
             </div>
 
@@ -497,22 +649,34 @@ export function CrmWorkspace() {
                   <Sparkles className="h-5 w-5 text-emerald-400" />
                   <h2 className="text-lg font-extrabold">AI 30-Second Evening Owner Digest</h2>
                 </div>
-                <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-xs">
+                    <button
+                      onClick={() => setDigestLang("hinglish")}
+                      className={`rounded-md px-3 py-1 font-semibold ${
+                        digestLang === "hinglish" ? "bg-white text-slate-950" : "text-slate-300"
+                      }`}
+                    >
+                      Hinglish
+                    </button>
+                    <button
+                      onClick={() => setDigestLang("english")}
+                      className={`rounded-md px-3 py-1 font-semibold ${
+                        digestLang === "english" ? "bg-white text-slate-950" : "text-slate-300"
+                      }`}
+                    >
+                      English
+                    </button>
+                  </div>
                   <button
-                    onClick={() => setDigestLang("hinglish")}
-                    className={`rounded-md px-3 py-1 font-semibold ${
-                      digestLang === "hinglish" ? "bg-white text-slate-950" : "text-slate-300"
-                    }`}
+                    onClick={() => {
+                      const text = `*${state.brand.brandName} Evening Digest*\n` + digestLines.map((l) => `• ${l}`).join("\n");
+                      navigator.clipboard.writeText(text);
+                      showToast("Digest copied for WhatsApp!");
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500"
                   >
-                    Hinglish
-                  </button>
-                  <button
-                    onClick={() => setDigestLang("english")}
-                    className={`rounded-md px-3 py-1 font-semibold ${
-                      digestLang === "english" ? "bg-white text-slate-950" : "text-slate-300"
-                    }`}
-                  >
-                    English
+                    <Copy className="h-3.5 w-3.5" /> Copy for WhatsApp
                   </button>
                 </div>
               </div>
@@ -527,51 +691,84 @@ export function CrmWorkspace() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              {/* Team Accountability */}
-              <div className={`rounded-2xl border p-5 lg:col-span-2 ${surface}`}>
-                <h3 className="text-base font-bold">Team Follow-up Accountability</h3>
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className={muted}>
-                      <tr className="border-b border-slate-200/30">
-                        <th className="pb-2.5 font-semibold">Salesperson</th>
-                        <th className="pb-2.5 font-semibold">Open Deals</th>
-                        <th className="pb-2.5 font-semibold">Pipeline ₹</th>
-                        <th className="pb-2.5 font-semibold">Overdue</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/20">
-                      {state.team.map((m) => {
-                        const mine = activeLeads.filter((l) => l.assignedTo === m.name);
-                        const myOverdue = mine.filter((l) => isOverdue(l.nextFollowUp, l.stage)).length;
-                        const myVal = mine.reduce((s, l) => s + l.value, 0);
-                        return (
-                          <tr key={m.id}>
-                            <td className="py-3 font-semibold">
-                              {m.name} <span className={`block text-[10px] font-normal ${muted}`}>{m.role}</span>
-                            </td>
-                            <td className="py-3">{mine.length}</td>
-                            <td className="py-3 font-semibold">{formatINR(myVal)}</td>
-                            <td className="py-3">
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                                  myOverdue > 0
-                                    ? "bg-rose-50 text-rose-700"
-                                    : "bg-emerald-50 text-emerald-700"
-                                }`}
-                              >
-                                {myOverdue > 0 ? `${myOverdue} missed` : "On track"}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+              {/* Pipeline Stage Funnel + Team Accountability */}
+              <div className="space-y-6 lg:col-span-2">
+                <div className={`rounded-2xl border p-5 ${surface}`}>
+                  <h3 className="text-base font-bold">Visual Sales Funnel by Stage</h3>
+                  <div className="mt-4 space-y-3">
+                    {LEAD_STAGES.filter((s) => s !== "Lost").map((st) => {
+                      const items = state.leads.filter((l) => l.stage === st);
+                      const sum = items.reduce((a, b) => a + b.value, 0);
+                      const maxSum = Math.max(1, pipelineValue + wonValue);
+                      const pct = Math.max(items.length > 0 ? 6 : 0, Math.round((sum / maxSum) * 100));
+                      return (
+                        <div key={st} className="text-xs">
+                          <div className="mb-1 flex justify-between font-semibold">
+                            <span>
+                              {st} <span className={muted}>({items.length})</span>
+                            </span>
+                            <span>{formatINR(sum)}</span>
+                          </div>
+                          <div className={`h-2.5 w-full overflow-hidden rounded-full ${dark ? "bg-slate-800" : "bg-slate-100"}`}>
+                            <div
+                              className={`h-full rounded-full ${
+                                st === "Won" ? "bg-emerald-500" : "brand-bg"
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-5 ${surface}`}>
+                  <h3 className="text-base font-bold">Team Follow-up Accountability</h3>
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className={muted}>
+                        <tr className="border-b border-slate-200/30">
+                          <th className="pb-2.5 font-semibold">Salesperson</th>
+                          <th className="pb-2.5 font-semibold">Open Deals</th>
+                          <th className="pb-2.5 font-semibold">Pipeline ₹</th>
+                          <th className="pb-2.5 font-semibold">Overdue</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/20">
+                        {state.team.map((m) => {
+                          const mine = activeLeads.filter((l) => l.assignedTo === m.name);
+                          const myOverdue = mine.filter((l) => isOverdue(l.nextFollowUp, l.stage)).length;
+                          const myVal = mine.reduce((s, l) => s + l.value, 0);
+                          return (
+                            <tr key={m.id}>
+                              <td className="py-3 font-semibold">
+                                {m.name}
+                                <span className={`block text-[10px] font-normal ${muted}`}>{m.role}</span>
+                              </td>
+                              <td className="py-3">{mine.length}</td>
+                              <td className="py-3 font-semibold">{formatINR(myVal)}</td>
+                              <td className="py-3">
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                    myOverdue > 0
+                                      ? "bg-rose-50 text-rose-700"
+                                      : "bg-emerald-50 text-emerald-700"
+                                  }`}
+                                >
+                                  {myOverdue > 0 ? `${myOverdue} missed` : "On track"}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
 
-              {/* Quote View Alerts + Hot Deals */}
+              {/* Quote View Alerts + Hot Deals + Stuck Deals */}
               <div className="space-y-4">
                 <div className={`rounded-2xl border p-5 ${surface}`}>
                   <h3 className="flex items-center gap-2 text-base font-bold">
@@ -600,7 +797,8 @@ export function CrmWorkspace() {
                           </span>
                         </div>
                         <p className={`mt-1 ${muted}`}>
-                          #{q.quoteNumber} · {q.lastViewedAt ? `Last seen ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
+                          #{q.quoteNumber} ·{" "}
+                          {q.lastViewedAt ? `Seen ${formatDateTime(q.lastViewedAt)}` : "Not opened yet"}
                         </p>
                       </div>
                     ))}
@@ -609,7 +807,37 @@ export function CrmWorkspace() {
 
                 <div className={`rounded-2xl border p-5 ${surface}`}>
                   <h3 className="flex items-center gap-2 text-base font-bold">
-                    <Flame className="h-4 w-4 text-rose-500" /> Top Hot Deals ({hotLeads.length})
+                    <AlertTriangle className="h-4 w-4 text-rose-500" /> Stuck Deals ({stuckDeals.length})
+                  </h3>
+                  <div className="mt-3 space-y-2">
+                    {stuckDeals.length > 0 ? (
+                      stuckDeals.slice(0, 3).map((l) => (
+                        <button
+                          key={l.id}
+                          onClick={() => {
+                            setSelectedLeadId(l.id);
+                            setTab("pipeline");
+                          }}
+                          className={`flex w-full items-center justify-between rounded-xl border border-rose-200/70 p-2.5 text-left text-xs ${
+                            dark ? "bg-rose-950/20" : "bg-rose-50/60"
+                          }`}
+                        >
+                          <div>
+                            <p className="font-bold">{l.name}</p>
+                            <p className={muted}>Idle {daysSince(l.lastActivityAt)}d · {l.assignedTo}</p>
+                          </div>
+                          <span className="font-extrabold text-rose-600">{formatINR(l.value)}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className={`text-xs ${muted}`}>No idle deals right now 🎉</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border p-5 ${surface}`}>
+                  <h3 className="flex items-center gap-2 text-base font-bold">
+                    <Flame className="h-4 w-4 text-orange-500" /> Top Hot Deals ({hotLeads.length})
                   </h3>
                   <div className="mt-3 space-y-2">
                     {hotLeads.slice(0, 3).map((l) => (
@@ -640,6 +868,33 @@ export function CrmWorkspace() {
         {/* TAB 2: PIPELINE & LEADS */}
         {tab === "pipeline" && (
           <div className="space-y-4">
+            {/* Quick Filter Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: `All (${state.leads.length})` },
+                  { id: "hot", label: `🔥 Hot (${hotLeads.length})` },
+                  { id: "overdue", label: `⚠ Overdue (${overdueFollowUps.length})` },
+                  { id: "today", label: `📅 Due Today (${todayFollowUps.length})` },
+                  { id: "stuck", label: `🚨 Stuck 4d+ (${stuckDeals.length})` },
+                ] as const
+              ).map((chip) => (
+                <button
+                  key={chip.id}
+                  onClick={() => setQuickFilter(chip.id)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                    quickFilter === chip.id
+                      ? "brand-bg text-white shadow-sm"
+                      : dark
+                      ? "border border-slate-700 bg-slate-900 text-slate-300"
+                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
@@ -648,45 +903,49 @@ export function CrmWorkspace() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search name, city, phone..."
-                    className={`rounded-xl border py-2 pl-9 pr-3 text-xs outline-none ${
-                      dark
-                        ? "border-slate-700 bg-slate-900 text-white"
-                        : "border-slate-200 bg-white text-slate-900"
-                    }`}
+                    className={`rounded-xl border py-2 pl-9 pr-3 text-xs outline-none ${inputCls}`}
                   />
                 </div>
                 <select
                   value={stageFilter}
                   onChange={(e) => setStageFilter(e.target.value)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                    dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
-                  }`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${inputCls}`}
                 >
                   <option value="All">All Stages</option>
                   {LEAD_STAGES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+                <select
+                  value={repFilter}
+                  onChange={(e) => setRepFilter(e.target.value)}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${inputCls}`}
+                >
+                  <option value="All">All Reps</option>
+                  {state.team.map((m) => (
+                    <option key={m.id} value={m.name}>{m.name}</option>
                   ))}
                 </select>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  onClick={handleDownloadSampleCsv}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 text-[11px] font-semibold ${
+                    dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
+                  }`}
+                >
+                  Sample CSV
+                </button>
+                <button
                   onClick={() => fileInputRef.current?.click()}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
                     dark ? "border-slate-700 bg-slate-900" : "border-slate-200 bg-white"
                   }`}
                 >
-                  <Upload className="h-3.5 w-3.5" /> Import CSV
+                  <Upload className="h-3.5 w-3.5" /> Import
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv"
-                  onChange={handleImportCsv}
-                  className="hidden"
-                />
+                <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportCsv} className="hidden" />
                 <button
                   onClick={handleExportCsv}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${
@@ -719,11 +978,33 @@ export function CrmWorkspace() {
                 {LEAD_STAGES.filter((s) => stageFilter === "All" || s === stageFilter).map((stage) => {
                   const items = filteredLeads.filter((l) => l.stage === stage);
                   const sum = items.reduce((a, b) => a + b.value, 0);
+                  const isOver = dragOverStage === stage;
                   return (
                     <div
                       key={stage}
-                      className={`w-72 shrink-0 rounded-2xl border p-3 ${
-                        dark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-100/70"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOverStage(stage);
+                      }}
+                      onDragLeave={() => setDragOverStage(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setDragOverStage(null);
+                        if (dragLeadId) {
+                          const target = state.leads.find((x) => x.id === dragLeadId);
+                          if (target && target.stage !== stage) {
+                            updateLead(target.id, { stage }, `Dragged to ${stage}`, "stage");
+                            showToast(`${target.name} moved to ${stage}`);
+                          }
+                          setDragLeadId(null);
+                        }
+                      }}
+                      className={`w-72 shrink-0 rounded-2xl border p-3 transition ${
+                        isOver
+                          ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-300"
+                          : dark
+                          ? "border-slate-800 bg-slate-900/60"
+                          : "border-slate-200 bg-slate-100/70"
                       }`}
                     >
                       <div className="mb-3 flex items-center justify-between px-1">
@@ -740,9 +1021,16 @@ export function CrmWorkspace() {
                         {items.map((lead) => {
                           const score = computeLeadScore(lead);
                           const overdue = isOverdue(lead.nextFollowUp, lead.stage);
+                          const canAdvance = LEAD_STAGES.indexOf(lead.stage) < LEAD_STAGES.indexOf("Won");
                           return (
                             <div
                               key={lead.id}
+                              draggable
+                              onDragStart={() => setDragLeadId(lead.id)}
+                              onDragEnd={() => {
+                                setDragLeadId(null);
+                                setDragOverStage(null);
+                              }}
                               onClick={() => setSelectedLeadId(lead.id)}
                               className={`cursor-pointer rounded-xl border p-3.5 transition hover:border-indigo-400 hover:shadow-md ${surface}`}
                             >
@@ -779,7 +1067,17 @@ export function CrmWorkspace() {
                               </div>
                               <div className={`mt-2 flex items-center justify-between border-t border-slate-200/20 pt-2 text-[10px] ${muted}`}>
                                 <span>{lead.assignedTo}</span>
-                                <span>{lead.source}</span>
+                                {canAdvance ? (
+                                  <button
+                                    onClick={(e) => advanceStage(lead, e)}
+                                    className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 font-bold text-indigo-700 hover:bg-indigo-100"
+                                    title="Move to next stage"
+                                  >
+                                    Next <ArrowRight className="h-2.5 w-2.5" />
+                                  </button>
+                                ) : (
+                                  <span>{lead.source}</span>
+                                )}
                               </div>
                             </div>
                           );
@@ -828,14 +1126,10 @@ export function CrmWorkspace() {
                                   "stage"
                                 )
                               }
-                              className={`rounded-lg border px-2 py-1 text-xs ${
-                                dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                              }`}
+                              className={`rounded-lg border px-2 py-1 text-xs ${inputCls}`}
                             >
                               {LEAD_STAGES.map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
+                                <option key={st} value={st}>{st}</option>
                               ))}
                             </select>
                           </td>
@@ -858,6 +1152,9 @@ export function CrmWorkspace() {
                 </table>
               </div>
             )}
+            <p className={`text-[11px] ${muted}`}>
+              Tip: Drag & drop any card across stages on desktop, or tap <strong>Next →</strong> on mobile.
+            </p>
           </div>
         )}
 
@@ -906,7 +1203,7 @@ export function CrmWorkspace() {
                   {currentCallLead.notes || "No notes yet."}
                 </div>
 
-                <div className="mt-6 grid grid-cols-2 gap-3">
+                <div className="mt-5 grid grid-cols-2 gap-3">
                   <a
                     href={`tel:${currentCallLead.phone}`}
                     onClick={() =>
@@ -929,28 +1226,72 @@ export function CrmWorkspace() {
                   </button>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-3">
+                {/* 1-Tap Call Outcomes */}
+                <div className="mt-4">
+                  <p className={`mb-1.5 text-[10px] font-bold uppercase ${muted}`}>Log Call Outcome</p>
+                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    {[
+                      { label: "Connected ✓", adv: true },
+                      { label: "Busy / Callback", adv: false },
+                      { label: "Switched Off", adv: false },
+                      { label: "Interested 🔥", adv: true },
+                    ].map((o) => (
+                      <button
+                        key={o.label}
+                        onClick={() => logOutcome(currentCallLead, o.label, o.adv)}
+                        className={`rounded-lg border px-2 py-2 text-[10px] font-bold transition ${
+                          dark
+                            ? "border-slate-700 bg-slate-950 hover:bg-slate-800"
+                            : "border-slate-200 bg-slate-50 hover:bg-indigo-50"
+                        }`}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Quick Reschedule Chips */}
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {[
+                    { label: "+2 hrs", iso: () => makeOffsetIso(2) },
+                    { label: "Tomorrow 11 AM", iso: () => makeOffsetIso(24, 11) },
+                    { label: "+3 Days", iso: () => makeOffsetIso(72, 11) },
+                  ].map((r) => (
+                    <button
+                      key={r.label}
+                      onClick={() => {
+                        updateLead(
+                          currentCallLead.id,
+                          { nextFollowUp: r.iso() },
+                          `Rescheduled follow-up: ${r.label}`,
+                          "call"
+                        );
+                        setCallIdx((i) => i + 1);
+                        showToast(`Scheduled (${r.label}) → Next lead!`);
+                      }}
+                      className="rounded-xl border border-slate-200 py-2.5 text-[11px] font-bold hover:bg-slate-50 dark:border-slate-700"
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <button
                     onClick={() => {
-                      const tmr = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
-                      updateLead(
-                        currentCallLead.id,
-                        { nextFollowUp: tmr },
-                        "Rescheduled follow-up for tomorrow",
-                        "call"
-                      );
-                      setCallIdx((i) => i + 1);
-                      showToast("Scheduled for tomorrow → Next lead loaded!");
+                      updateLead(currentCallLead.id, { stage: "Won" }, "🎉 Closed Won from Power Calling!", "stage");
+                      showToast(`🎉 ${currentCallLead.name} marked WON!`);
                     }}
-                    className="rounded-xl border border-slate-200 py-3 text-xs font-bold hover:bg-slate-50 dark:border-slate-700"
+                    className="rounded-xl bg-emerald-600/10 py-3 text-xs font-bold text-emerald-700 hover:bg-emerald-600/20"
                   >
-                    Follow-up Tomorrow →
+                    Mark Won 🎉
                   </button>
                   <button
                     onClick={() => setCallIdx((i) => i + 1)}
                     className="rounded-xl bg-slate-900 py-3 text-xs font-bold text-white"
                   >
-                    Skip to Next ({(callIdx % callingQueue.length) + 1}/{callingQueue.length})
+                    Next ({(callIdx % callingQueue.length) + 1}/{callingQueue.length}) →
                   </button>
                 </div>
               </div>
@@ -969,16 +1310,14 @@ export function CrmWorkspace() {
             <div className={`rounded-2xl border p-6 lg:col-span-7 ${surface}`}>
               <h2 className="text-lg font-extrabold">AI Hinglish & English WhatsApp Writer</h2>
               <p className={`mt-1 text-xs ${muted}`}>
-                Works on Day 1 without Meta API approval. Click Send to open WhatsApp pre-filled and log activity.
+                Works on Day 1 without Meta API approval. Edit your message freely before clicking Send.
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <select
                   value={waLead?.id || ""}
                   onChange={(e) => setWaLeadId(e.target.value)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${inputCls}`}
                 >
                   {state.leads.map((l) => (
                     <option key={l.id} value={l.id}>
@@ -989,9 +1328,7 @@ export function CrmWorkspace() {
                 <select
                   value={waTone}
                   onChange={(e) => setWaTone(e.target.value as "polite" | "value" | "urgent")}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${inputCls}`}
                 >
                   <option value="polite">Tone: Polite Check-in</option>
                   <option value="value">Tone: Value / Quote Push</option>
@@ -1000,39 +1337,52 @@ export function CrmWorkspace() {
                 <select
                   value={waLang}
                   onChange={(e) => setWaLang(e.target.value as "hinglish" | "english")}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold ${inputCls}`}
                 >
                   <option value="hinglish">Hinglish (Best in India)</option>
                   <option value="english">Professional English</option>
                 </select>
               </div>
 
+              {/* 5 Quick MSME Templates */}
               {waLead && (
-                <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5 text-sm leading-relaxed text-slate-900">
-                  {generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)}
+                <div className="mt-4 flex flex-wrap gap-1.5">
+                  {WHATSAPP_QUICK_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      onClick={() =>
+                        setWaDraft(fillWhatsAppTemplate(tpl, waLead, waLang, state.brand.brandName))
+                      }
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        dark
+                          ? "border-slate-700 bg-slate-950 hover:border-emerald-500"
+                          : "border-slate-200 bg-slate-50 hover:border-emerald-400 hover:bg-emerald-50"
+                      }`}
+                    >
+                      {tpl.label}
+                    </button>
+                  ))}
                 </div>
               )}
+
+              <textarea
+                rows={4}
+                value={waDraft}
+                onChange={(e) => setWaDraft(e.target.value)}
+                className="mt-4 w-full rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-sm leading-relaxed text-slate-900 outline-none focus:border-emerald-500"
+              />
 
               {waLead && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
-                    onClick={() =>
-                      sendWhatsApp(
-                        waLead,
-                        generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)
-                      )
-                    }
+                    onClick={() => sendWhatsApp(waLead, waDraft)}
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
                   >
                     <MessageCircle className="h-4 w-4" /> Send on WhatsApp & Log
                   </button>
                   <button
                     onClick={() => {
-                      navigator.clipboard.writeText(
-                        generateWhatsAppReply(waLead, waTone, waLang, state.brand.brandName)
-                      );
+                      navigator.clipboard.writeText(waDraft);
                       showToast("Message copied!");
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold"
@@ -1094,7 +1444,7 @@ export function CrmWorkspace() {
               <div>
                 <h2 className="text-xl font-extrabold">Smart Trackable Quotations</h2>
                 <p className={`text-xs ${muted}`}>
-                  Open any quote link in a new tab — come back here and watch the view counter jump live!
+                  Share any quote link on WhatsApp — view count & buyer approvals update live inside CRM!
                 </p>
               </div>
               <button
@@ -1138,14 +1488,29 @@ export function CrmWorkspace() {
                       </p>
                     </div>
 
-                    <div className="mt-4 flex items-center gap-2">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       <Link
                         href={`/quote/${q.id}`}
                         target="_blank"
-                        className="brand-bg inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
+                        className="brand-bg inline-flex flex-1 items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white"
                       >
-                        <ExternalLink className="h-3.5 w-3.5" /> Open Live Quote
+                        <ExternalLink className="h-3.5 w-3.5" /> Open
                       </Link>
+                      <button
+                        onClick={() => {
+                          const url = `${window.location.origin}/quote/${q.id}`;
+                          const msg = `Namaste ${q.customerName} ji! ${state.brand.brandName} ki taraf se aapka GST Quotation #${q.quoteNumber} (${formatINR(grand)}) ready hai. Yahan click karke dekhein & approve karein:\n${url}`;
+                          const clean = q.customerPhone.replace(/\D/g, "");
+                          const phone = clean.length === 10 ? `91${clean}` : clean;
+                          if (q.leadId) {
+                            addLeadActivity(q.leadId, "quote", `Shared live quote #${q.quoteNumber} on WhatsApp`);
+                          }
+                          window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Share
+                      </button>
                       <button
                         onClick={() => {
                           const url = `${window.location.origin}/quote/${q.id}`;
@@ -1164,7 +1529,97 @@ export function CrmWorkspace() {
           </div>
         )}
 
-        {/* TAB 6: LEAD CAPTURE & INTEGRATIONS */}
+        {/* TAB 6: UNLIMITED TEAM MANAGER */}
+        {tab === "team" && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!memberName.trim()) return;
+                addTeamMember(memberName, memberRole);
+                setMemberName("");
+                showToast("Salesperson added — unlimited seats included!");
+              }}
+              className={`space-y-3 rounded-2xl border p-6 lg:col-span-4 ${surface}`}
+            >
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                ∞ Unlimited Users Included
+              </span>
+              <h2 className="text-lg font-extrabold">Add Team Member</h2>
+              <p className={`text-xs ${muted}`}>
+                Add callers, managers, or field reps — zero per-user charge!
+              </p>
+              <input
+                required
+                value={memberName}
+                onChange={(e) => setMemberName(e.target.value)}
+                placeholder="Full Name (e.g. Neha Singh)"
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
+              />
+              <select
+                value={memberRole}
+                onChange={(e) => setMemberRole(e.target.value)}
+                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm ${inputCls}`}
+              >
+                <option>Inside Sales</option>
+                <option>Field Sales</option>
+                <option>Senior Sales</option>
+                <option>Sales Manager</option>
+                <option>Owner</option>
+              </select>
+              <button type="submit" className="brand-bg w-full rounded-xl py-3 text-sm font-semibold text-white">
+                + Add to Sales Team
+              </button>
+            </form>
+
+            <div className={`rounded-2xl border p-6 lg:col-span-8 ${surface}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-extrabold">Active Sales Team ({state.team.length})</h2>
+                <span className={`text-xs font-semibold ${state.roundRobinEnabled ? "text-emerald-600" : muted}`}>
+                  Round-Robin: {state.roundRobinEnabled ? "ON" : "OFF"}
+                </span>
+              </div>
+              <div className="mt-4 divide-y divide-slate-200/30">
+                {state.team.map((m) => {
+                  const mine = activeLeads.filter((l) => l.assignedTo === m.name);
+                  const myWon = wonLeads
+                    .filter((l) => l.assignedTo === m.name)
+                    .reduce((s, l) => s + l.value, 0);
+                  const myOverdue = mine.filter((l) => isOverdue(l.nextFollowUp, l.stage)).length;
+                  return (
+                    <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-xs">
+                      <div>
+                        <p className="text-sm font-bold">{m.name}</p>
+                        <p className={muted}>{m.role}</p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <span>{mine.length} open</span>
+                        <span className="font-bold text-emerald-600">{formatINR(myWon)} won</span>
+                        <span className={myOverdue > 0 ? "font-bold text-rose-600" : muted}>
+                          {myOverdue} overdue
+                        </span>
+                        {state.team.length > 1 && (
+                          <button
+                            onClick={() => {
+                              removeTeamMember(m.id);
+                              showToast(`Removed ${m.name}`);
+                            }}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                            title="Remove member"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 7: LEAD CAPTURE & INTEGRATIONS */}
         {tab === "integrations" && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className={`rounded-2xl border p-6 ${surface}`}>
@@ -1172,7 +1627,7 @@ export function CrmWorkspace() {
               <p className={`mt-1 text-xs ${muted}`}>
                 Put this link on your website, Instagram bio, or ads. Every submission lands in CRM with duplicate blocking & auto-assignment.
               </p>
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-800">
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
                 <span className="flex-1 truncate">
                   {auth.workspaceId ? `/lead-form?w=${auth.workspaceId}` : "/lead-form"}
                 </span>
@@ -1216,19 +1671,17 @@ export function CrmWorkspace() {
                 <Sparkles className="h-4 w-4" /> Simulate Incoming IndiaMART Lead
               </button>
               <p className={`mt-3 text-[11px] ${muted}`}>
-                (Stage 2–3 connects your live Supabase endpoint & Meta/IndiaMART API keys.)
+                (Stage 3 connects live IndiaMART, Facebook Ads & Meta WhatsApp Cloud API keys.)
               </p>
             </div>
           </div>
         )}
       </main>
 
-      {/* LEAD DETAIL DRAWER */}
+      {/* LEAD DETAIL DRAWER (Inline Editing + Quick Chips + Outcomes) */}
       {selectedLead && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
-          <div
-            className={`flex h-full w-full max-w-md flex-col border-l p-6 shadow-2xl ${surface}`}
-          >
+          <div className={`flex h-full w-full max-w-md flex-col border-l p-6 shadow-2xl ${surface}`}>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase text-indigo-600">
@@ -1252,6 +1705,7 @@ export function CrmWorkspace() {
               <div className="grid grid-cols-2 gap-2">
                 <a
                   href={`tel:${selectedLead.phone}`}
+                  onClick={() => addLeadActivity(selectedLead.id, "call", "Called lead from drawer")}
                   className="brand-bg flex items-center justify-center gap-1.5 rounded-xl py-2.5 font-semibold text-white"
                 >
                   <Phone className="h-4 w-4" /> Call {selectedLead.phone}
@@ -1269,6 +1723,19 @@ export function CrmWorkspace() {
                 </button>
               </div>
 
+              {/* 1-Tap Call Outcomes */}
+              <div className="grid grid-cols-2 gap-1.5">
+                {["Connected ✓", "Busy", "Switched Off", "Interested 🔥"].map((o) => (
+                  <button
+                    key={o}
+                    onClick={() => logOutcome(selectedLead, o, o.includes("Connected") || o.includes("Interested"))}
+                    className={`rounded-lg border py-1.5 text-[10px] font-bold ${inputCls}`}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={muted}>Stage</label>
@@ -1282,9 +1749,7 @@ export function CrmWorkspace() {
                         "stage"
                       )
                     }
-                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
-                      dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                    }`}
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${inputCls}`}
                   >
                     {LEAD_STAGES.map((st) => (
                       <option key={st}>{st}</option>
@@ -1303,14 +1768,36 @@ export function CrmWorkspace() {
                         "system"
                       )
                     }
-                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
-                      dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                    }`}
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${inputCls}`}
                   >
                     {state.team.map((m) => (
                       <option key={m.id}>{m.name}</option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={muted}>Deal Value (₹)</label>
+                  <input
+                    type="number"
+                    value={selectedLead.value}
+                    onChange={(e) =>
+                      updateLead(selectedLead.id, { value: Number(e.target.value) || 0 })
+                    }
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-bold ${inputCls}`}
+                  />
+                </div>
+                <div>
+                  <label className={muted}>Email</label>
+                  <input
+                    type="email"
+                    value={selectedLead.email}
+                    onChange={(e) => updateLead(selectedLead.id, { email: e.target.value })}
+                    placeholder="client@email.com"
+                    className={`mt-1 w-full rounded-lg border px-2.5 py-2 ${inputCls}`}
+                  />
                 </div>
               </div>
 
@@ -1327,9 +1814,35 @@ export function CrmWorkspace() {
                       "system"
                     )
                   }
-                  className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${
-                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
+                  className={`mt-1 w-full rounded-lg border px-2.5 py-2 font-semibold ${inputCls}`}
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {[
+                    { label: "+2 hrs", iso: () => makeOffsetIso(2) },
+                    { label: "Tomorrow 11 AM", iso: () => makeOffsetIso(24, 11) },
+                    { label: "+3 Days", iso: () => makeOffsetIso(72, 11) },
+                    { label: "Next Week", iso: () => makeOffsetIso(168, 11) },
+                  ].map((c) => (
+                    <button
+                      key={c.label}
+                      onClick={() =>
+                        updateLead(selectedLead.id, { nextFollowUp: c.iso() }, `Rescheduled: ${c.label}`, "system")
+                      }
+                      className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700 hover:bg-indigo-100"
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className={muted}>Notes</label>
+                <textarea
+                  rows={2}
+                  value={selectedLead.notes}
+                  onChange={(e) => updateLead(selectedLead.id, { notes: e.target.value })}
+                  className={`mt-1 w-full rounded-lg border px-2.5 py-2 ${inputCls}`}
                 />
               </div>
 
@@ -1340,15 +1853,12 @@ export function CrmWorkspace() {
                 <FileText className="h-4 w-4" /> Create Trackable GST Quote
               </button>
 
-              {/* Add Note */}
               <div className="flex gap-2">
                 <input
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="Add a call note..."
-                  className={`flex-1 rounded-lg border px-3 py-2 ${
-                    dark ? "border-slate-700 bg-slate-950" : "border-slate-200 bg-white"
-                  }`}
+                  placeholder="Log an update..."
+                  className={`flex-1 rounded-lg border px-3 py-2 ${inputCls}`}
                 />
                 <button
                   onClick={() => {
@@ -1362,7 +1872,6 @@ export function CrmWorkspace() {
                 </button>
               </div>
 
-              {/* Timeline */}
               <div>
                 <p className="mb-2 font-bold uppercase tracking-wider text-slate-400">
                   Activity Timeline
@@ -1416,81 +1925,32 @@ export function CrmWorkspace() {
             <p className="text-xs text-slate-500">Duplicate phone numbers are blocked automatically.</p>
             <form onSubmit={handleAddLeadSubmit} className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Full Name *"
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                />
-                <input
-                  required
-                  value={newPhone}
-                  onChange={(e) => setNewPhone(e.target.value)}
-                  placeholder="Phone (10 digits) *"
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                />
+                <input required value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Full Name *" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                <input required value={newPhone} onChange={(e) => setNewPhone(e.target.value)} placeholder="Phone (10 digits) *" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  value={newCompany}
-                  onChange={(e) => setNewCompany(e.target.value)}
-                  placeholder="Company"
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                />
-                <input
-                  value={newCity}
-                  onChange={(e) => setNewCity(e.target.value)}
-                  placeholder="City"
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                />
+                <input value={newCompany} onChange={(e) => setNewCompany(e.target.value)} placeholder="Company" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                <input value={newCity} onChange={(e) => setNewCity(e.target.value)} placeholder="City" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
               </div>
+              <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Email (optional)" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
               <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  value={newValue}
-                  onChange={(e) => setNewValue(Number(e.target.value))}
-                  placeholder="Deal ₹"
-                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-                />
-                <select
-                  value={newSource}
-                  onChange={(e) => setNewSource(e.target.value as LeadSource)}
-                  className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs"
-                >
+                <input type="number" value={newValue} onChange={(e) => setNewValue(Number(e.target.value))} placeholder="Deal ₹" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                <select value={newSource} onChange={(e) => setNewSource(e.target.value as LeadSource)} className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs">
                   <option>Manual</option>
                   <option>IndiaMART</option>
                   <option>Facebook Ads</option>
                   <option>WhatsApp</option>
                   <option>Website Form</option>
                 </select>
-                <select
-                  value={newStage}
-                  onChange={(e) => setNewStage(e.target.value as LeadStage)}
-                  className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs"
-                >
+                <select value={newStage} onChange={(e) => setNewStage(e.target.value as LeadStage)} className="rounded-xl border border-slate-200 px-2 py-2.5 text-xs">
                   {LEAD_STAGES.map((st) => (
                     <option key={st}>{st}</option>
                   ))}
                 </select>
               </div>
-              <input
-                type="datetime-local"
-                value={newFollowUp}
-                onChange={(e) => setNewFollowUp(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-              />
-              <textarea
-                rows={2}
-                value={newNotes}
-                onChange={(e) => setNewNotes(e.target.value)}
-                placeholder="Notes..."
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
-              />
-              <button
-                type="submit"
-                className="brand-bg w-full rounded-xl py-3 text-sm font-semibold text-white"
-              >
+              <input type="datetime-local" value={newFollowUp} onChange={(e) => setNewFollowUp(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              <textarea rows={2} value={newNotes} onChange={(e) => setNewNotes(e.target.value)} placeholder="Notes..." className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              <button type="submit" className="brand-bg w-full rounded-xl py-3 text-sm font-semibold text-white">
                 Save & Auto-Assign Lead
               </button>
             </form>
@@ -1507,6 +1967,19 @@ export function CrmWorkspace() {
             showToast(`Duplicate blocked! Already exists: ${res.duplicate.name}`);
           } else {
             showToast(`🎤 Voice lead saved & assigned to ${res.lead?.assignedTo}!`);
+          }
+        }}
+      />
+
+      <SmartPasteModal
+        open={pasteOpen}
+        onClose={() => setPasteOpen(false)}
+        onSave={(data) => {
+          const res = addLead(data);
+          if (!res.added && res.duplicate) {
+            showToast(`Duplicate blocked! Already exists: ${res.duplicate.name}`);
+          } else {
+            showToast(`📋 Extracted lead saved & assigned to ${res.lead?.assignedTo}!`);
           }
         }}
       />

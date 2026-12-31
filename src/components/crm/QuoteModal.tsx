@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { formatINR } from "@/lib/helpers";
 import type { Lead, QuoteItem } from "@/lib/types";
@@ -25,16 +25,33 @@ export function QuoteModal({
     gstPercent: number;
   }) => void;
 }) {
-  const initialLead = leads.find((l) => l.id === defaultLeadId) || leads[0];
-  const [leadId, setLeadId] = useState(initialLead?.id || "");
+  const [leadId, setLeadId] = useState("");
   const [gstPercent, setGstPercent] = useState(18);
   const [items, setItems] = useState<QuoteItem[]>([
-    { desc: "Software / Service Package", qty: 1, rate: initialLead?.value || 25000 },
+    { desc: "Software / Service Package", qty: 1, rate: 25000 },
   ]);
+
+  useEffect(() => {
+    if (!open) return;
+    const match = leads.find((l) => l.id === defaultLeadId) || leads[0];
+    if (match) {
+      setLeadId(match.id);
+      setItems([
+        {
+          desc: match.company
+            ? `Proposal for ${match.company}`
+            : "Software / Service Package",
+          qty: 1,
+          rate: match.value || 25000,
+        },
+      ]);
+      setGstPercent(18);
+    }
+  }, [open, defaultLeadId, leads]);
 
   if (!open) return null;
 
-  const selectedLead = leads.find((l) => l.id === leadId) || initialLead;
+  const selectedLead = leads.find((l) => l.id === leadId) || leads[0];
   const subtotal = items.reduce((sum, it) => sum + it.qty * it.rate, 0);
   const gstAmt = Math.round((subtotal * gstPercent) / 100);
   const total = subtotal + gstAmt;
@@ -74,7 +91,22 @@ export function QuoteModal({
               <label className="text-xs font-semibold text-slate-600">Select Lead</label>
               <select
                 value={leadId}
-                onChange={(e) => setLeadId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setLeadId(nextId);
+                  const found = leads.find((l) => l.id === nextId);
+                  if (found && items.length === 1) {
+                    setItems([
+                      {
+                        desc: found.company
+                          ? `Proposal for ${found.company}`
+                          : "Software / Service Package",
+                        qty: 1,
+                        rate: found.value || items[0].rate,
+                      },
+                    ]);
+                  }
+                }}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
               >
                 {leads.map((l) => (

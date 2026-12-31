@@ -194,9 +194,9 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
     tagline: "Party passes, hotel check-in/out, visitor gates & smart QR hubs.",
     description:
       "One multi-purpose QR platform for parties, weddings, concerts, hotel guest check-in/check-out, office visitor passes, and smart review/feedback standees — with anti-duplicate live scanning.",
-    status: "early_access",
+    status: "live",
     icon: "qr",
-    badgeText: "Early Access",
+    badgeText: "Live Now",
     features: [
       {
         title: "Party & Event Bulk QR Passes",

@@ -505,8 +505,16 @@ export function CrmWorkspace() {
             </button>
           ))}
           <Link
-            href="/admin"
+            href="/qr-app"
             className={`ml-auto shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              dark ? "text-indigo-300 hover:bg-slate-800" : "text-indigo-700 hover:bg-indigo-50"
+            }`}
+          >
+            QR Check-In ↗
+          </Link>
+          <Link
+            href="/admin"
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold ${
               dark ? "text-emerald-400 hover:bg-slate-800" : "text-emerald-700 hover:bg-emerald-50"
             }`}
           >

@@ -130,9 +130,9 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
     const saved = savedMap.get(def.id);
     if (!saved) {
       result.push(def);
-    } else if (def.id === "qr-checkin" && saved.name === "QR Check-In & Attendance") {
-      // Refresh split QR Check-In copy while keeping owner's saved visibility status
-      result.push({ ...def, status: saved.status });
+    } else if (def.id === "qr-checkin" && (saved.name === "QR Check-In & Attendance" || saved.status === "early_access")) {
+      // Refresh split QR Check-In copy & auto-activate Live Now (unless owner hid it)
+      result.push({ ...def, status: saved.status === "hidden" ? "hidden" : "live" });
     } else {
       result.push(saved);
     }

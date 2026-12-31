@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppStoreProvider } from "@/lib/store";
 import { QrStoreProvider } from "@/lib/qr-store";
@@ -6,7 +6,14 @@ import { AttendanceStoreProvider } from "@/lib/attendance-store";
 import { HrmStoreProvider } from "@/lib/hrm-store";
 import { RestaurantStoreProvider } from "@/lib/restaurant-store";
 import { HotelStoreProvider } from "@/lib/hotel-store";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { DEFAULT_BRAND } from "@/lib/defaults";
+
+export const viewport: Viewport = {
+  themeColor: "#4f46e5",
+  width: "device-width",
+  initialScale: 1,
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(DEFAULT_BRAND.siteUrl),
@@ -17,6 +24,15 @@ export const metadata: Metadata = {
   description:
     "Modern, unlimited-user Sales CRM, Hinglish Voice-to-CRM, WhatsApp Auto Follow-up, QR Check-In, HRM, Restaurant & Hotel software suite built for Indian businesses.",
   robots: { index: true, follow: true },
+  appleWebApp: {
+    capable: true,
+    title: DEFAULT_BRAND.brandName,
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icon-192.png",
+    apple: "/apple-touch-icon.png",
+  },
   openGraph: {
     type: "website",
     locale: "en_IN",
@@ -40,7 +56,10 @@ export default function RootLayout({
             <AttendanceStoreProvider>
               <HrmStoreProvider>
                 <RestaurantStoreProvider>
-                  <HotelStoreProvider>{children}</HotelStoreProvider>
+                  <HotelStoreProvider>
+                    {children}
+                    <PwaInstallBanner />
+                  </HotelStoreProvider>
                 </RestaurantStoreProvider>
               </HrmStoreProvider>
             </AttendanceStoreProvider>

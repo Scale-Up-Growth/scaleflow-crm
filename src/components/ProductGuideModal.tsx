@@ -33,6 +33,9 @@ export function ProductGuideModal({ productId, onClose }: ProductGuideModalProps
   const embed = parseEmbedVideoUrl(rawVideoUrl);
   const currentStep = guide.steps[activeStep] || guide.steps[0];
   const launchHref = getProductRoute(productId);
+  const liveUpdates = (state.brand.productUpdates || []).filter(
+    (u) => u.productId === productId
+  );
 
   const openAiHelp = () => {
     const prompt = `Guide me step-by-step on how to use ${product?.name || guide.title}`;
@@ -160,6 +163,22 @@ export function ProductGuideModal({ productId, onClose }: ProductGuideModalProps
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
             {guide.proTipHinglish}
           </div>
+
+          {/* Live Synced Product Updates from Owner Admin */}
+          {liveUpdates.length > 0 && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
+                ✨ Latest Improvements in This Software
+              </p>
+              <ul className="mt-2 space-y-1.5 text-xs text-slate-800">
+                {liveUpdates.slice(0, 4).map((u) => (
+                  <li key={u.id}>
+                    <strong className="text-emerald-950">{u.title}:</strong> {u.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Footer Actions */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">

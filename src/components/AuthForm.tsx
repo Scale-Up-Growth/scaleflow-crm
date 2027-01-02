@@ -68,10 +68,36 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [confirmedMsg, setConfirmedMsg] = useState("");
 
   useEffect(() => {
-    if (urlProduct && (LIVE_PRODUCT_IDS as readonly string[]).includes(urlProduct)) {
+    const urlProducts = searchParams.get("products");
+    if (urlProducts) {
+      const valid = urlProducts
+        .split(",")
+        .map((x) => x.trim())
+        .filter((x) => (LIVE_PRODUCT_IDS as readonly string[]).includes(x));
+      if (valid.length > 0) setSelectedProducts(valid);
+    } else if (urlProduct && (LIVE_PRODUCT_IDS as readonly string[]).includes(urlProduct)) {
       setSelectedProducts([urlProduct]);
     }
-  }, [urlProduct]);
+    const qName = searchParams.get("name");
+    const qBiz = searchParams.get("business");
+    const qPhone = searchParams.get("phone");
+    const qEmail = searchParams.get("email");
+    const qIndustry = searchParams.get("industry");
+    const qTeam = searchParams.get("team");
+    if (qName) setName(qName);
+    if (qBiz) setBusinessName(qBiz);
+    if (qPhone) setPhone(qPhone);
+    if (qEmail) setEmail(qEmail);
+    if (qIndustry) {
+      if (BUSINESS_TYPES.includes(qIndustry)) {
+        setBusinessType(qIndustry);
+      } else {
+        setBusinessType("Other / My Own Business (Custom)");
+        setCustomBusinessType(qIndustry);
+      }
+    }
+    if (qTeam && TEAM_SIZES.includes(qTeam)) setTeamSize(qTeam);
+  }, [urlProduct, searchParams]);
 
   const toggleProduct = (pid: string) => {
     setSelectedProducts((prev) => {

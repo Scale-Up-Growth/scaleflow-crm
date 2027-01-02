@@ -125,6 +125,7 @@ export function AiSupportChatbot() {
           brandName: state.brand.brandName,
           products: state.products,
           plans: state.plans,
+          productUpdates: state.brand.productUpdates || [],
         }),
       });
       if (!res.ok) throw new Error("chat_api_error");

@@ -117,6 +117,12 @@ export function SiteHeader() {
             </div>
 
             <Link
+              href="/blueprint"
+              className="rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              AI Blueprint
+            </Link>
+            <Link
               href="/pricing"
               className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
             >
@@ -215,6 +221,13 @@ export function SiteHeader() {
                 );
               })}
               <div className="my-2 border-t border-slate-100" />
+              <Link
+                href="/blueprint"
+                onClick={() => setMobileOpen(false)}
+                className="block rounded-lg bg-indigo-50 px-3 py-2 text-sm font-bold text-indigo-700"
+              >
+                Free AI Business Blueprint
+              </Link>
               <Link
                 href="/pricing"
                 onClick={() => setMobileOpen(false)}

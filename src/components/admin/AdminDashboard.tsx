@@ -93,6 +93,11 @@ export function AdminDashboard() {
   const [blogExcerpt, setBlogExcerpt] = useState("");
   const [blogBody, setBlogBody] = useState("");
 
+  // Live Feature Update Broadcaster (syncs to AI Bots, Blueprint & Setup Guides)
+  const [updProductId, setUpdProductId] = useState("sales-crm");
+  const [updTitle, setUpdTitle] = useState("");
+  const [updDetail, setUpdDetail] = useState("");
+
   // Enquiry filter
   const [enqFilter, setEnqFilter] = useState<string>("All");
 
@@ -678,6 +683,108 @@ export function AdminDashboard() {
                 </div>
               ))}
             </div>
+
+            {/* Live Feature / Improvement Broadcaster */}
+            <div className="mt-8 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5">
+              <h3 className="text-base font-extrabold text-slate-950">
+                ✨ Announce Live Feature / Improvement
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Yahan koi bhi naya feature ya improvement add karo — automatically{" "}
+                <strong>AI Guide Chatbot, AI Business Blueprint, Setup Guides &amp; Customer Dashboard</strong>{" "}
+                mein sync ho jayega!
+              </p>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!updTitle.trim() || !updDetail.trim()) return;
+                  const next = [
+                    {
+                      id: `upd-${Date.now().toString(36)}`,
+                      productId: updProductId,
+                      title: updTitle.trim(),
+                      detail: updDetail.trim(),
+                      createdAt: new Date().toISOString(),
+                    },
+                    ...(state.brand.productUpdates || []),
+                  ];
+                  updateBrand({ productUpdates: next });
+                  setUpdTitle("");
+                  setUpdDetail("");
+                  showToast("✓ Synced across AI Guide, Blueprint & Setup Guides!");
+                }}
+                className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-12"
+              >
+                <select
+                  value={updProductId}
+                  onChange={(e) => setUpdProductId(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold sm:col-span-3"
+                >
+                  {state.products
+                    .filter((pr) => pr.status === "live")
+                    .map((pr) => (
+                      <option key={pr.id} value={pr.id}>
+                        {pr.shortTitle}
+                      </option>
+                    ))}
+                </select>
+                <input
+                  value={updTitle}
+                  onChange={(e) => setUpdTitle(e.target.value)}
+                  placeholder="Feature Title (e.g. Meta Ads 2-Way CAPI)"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:col-span-4"
+                />
+                <input
+                  value={updDetail}
+                  onChange={(e) => setUpdDetail(e.target.value)}
+                  placeholder="Short benefit for customer..."
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:col-span-5"
+                />
+                <button
+                  type="submit"
+                  className="brand-bg rounded-xl px-4 py-2 text-xs font-bold text-white sm:col-span-12"
+                >
+                  + Sync Improvement to AI Bots, Blueprint &amp; Guides
+                </button>
+              </form>
+
+              {(state.brand.productUpdates || []).length > 0 && (
+                <div className="mt-4 space-y-2">
+                  {(state.brand.productUpdates || []).map((u) => {
+                    const pName =
+                      state.products.find((x) => x.id === u.productId)?.shortTitle || u.productId;
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex items-start justify-between gap-2 rounded-xl border border-indigo-100 bg-white px-3.5 py-2.5 text-xs"
+                      >
+                        <div>
+                          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            {pName}
+                          </span>{" "}
+                          <strong className="text-slate-900">{u.title}:</strong>{" "}
+                          <span className="text-slate-600">{u.detail}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateBrand({
+                              productUpdates: (state.brand.productUpdates || []).filter(
+                                (x) => x.id !== u.id
+                              ),
+                            })
+                          }
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -1212,6 +1319,7 @@ export function AdminDashboard() {
                 </div>
               ))}
             </div>
+
           </div>
         )}
 
@@ -1308,6 +1416,7 @@ export function AdminDashboard() {
                 </div>
               ))}
             </div>
+
           </div>
         )}
       </main>

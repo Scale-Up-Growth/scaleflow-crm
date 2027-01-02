@@ -112,12 +112,12 @@ export function HomeClient() {
                 {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Credit Card Needed)"}
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
-              <button
-                onClick={() => openModal("Demo", "Sales CRM & AI")}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50"
+              <Link
+                href="/blueprint"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3.5 text-sm font-bold text-indigo-700 transition hover:bg-indigo-100"
               >
-                Book 15-Min Walkthrough
-              </button>
+                Get Free AI Business Blueprint →
+              </Link>
             </div>
 
             <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600">

@@ -18,6 +18,13 @@ import {
   Unlock,
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { useBotStore } from "@/lib/bot-store";
+import {
+  BLUEPRINT_STORAGE_KEY,
+  computeDashboardSmartSuggestion,
+  DISMISSED_SUGGESTIONS_KEY,
+  type SavedBlueprint,
+} from "@/lib/blueprint-engine";
 import {
   getProductRoute,
   LIVE_PRODUCT_IDS,
@@ -59,6 +66,7 @@ export function CustomerDashboard() {
     unlockTrialProduct,
     requestProductUpgrade,
   } = useAppStore();
+  const { botState } = useBotStore();
   const router = useRouter();
 
   const [guideModalPid, setGuideModalPid] = useState<string | null>(null);
@@ -68,6 +76,34 @@ export function CustomerDashboard() {
   const [toast, setToast] = useState("");
   const [busyPid, setBusyPid] = useState<string | null>(null);
   const [requestedPids, setRequestedPids] = useState<string[]>([]);
+  const [savedBlueprint, setSavedBlueprint] = useState<SavedBlueprint | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const bpRaw = window.localStorage.getItem(BLUEPRINT_STORAGE_KEY);
+      if (bpRaw) setSavedBlueprint(JSON.parse(bpRaw) as SavedBlueprint);
+      const disRaw = window.localStorage.getItem(DISMISSED_SUGGESTIONS_KEY);
+      if (disRaw) {
+        const arr = JSON.parse(disRaw) as string[];
+        if (Array.isArray(arr)) setDismissedIds(arr);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const dismissSuggestion = (key: string) => {
+    setDismissedIds((prev) => {
+      const next = Array.from(new Set([...prev, key]));
+      try {
+        window.localStorage.setItem(DISMISSED_SUGGESTIONS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const storageKey = auth.user ? `scaleflow_onboarding_${auth.user.id}` : "";
 
@@ -189,6 +225,18 @@ export function CustomerDashboard() {
 
   const isTrialActive = access.status === "Trial";
   const isBlocked = access.status === "Suspended" || access.status === "Expired";
+
+  const smartSuggestion = computeDashboardSmartSuggestion({
+    businessType: access.businessType,
+    teamSize: access.teamSize,
+    ownedProductIds: unlockedProducts.map((p) => p.id),
+    crmTeamCount: state.team.length,
+    botLeadCount: botState.leads.length,
+    savedBlueprint,
+    products: state.products,
+    productUpdates: state.brand.productUpdates || [],
+    dismissedIds,
+  });
 
   const handleUnlockTrial = async (productId: string, name: string) => {
     setBusyPid(productId);
@@ -352,6 +400,17 @@ export function CustomerDashboard() {
                 <p className="mt-1 text-2xl font-extrabold text-emerald-600">{progressPct}%</p>
               </div>
             </div>
+
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
+              <Link
+                href="/blueprint"
+                className="brand-text font-bold hover:underline"
+              >
+                {savedBlueprint
+                  ? "View / Update My AI Business Blueprint →"
+                  : "Take Free 60-Sec AI Business Blueprint →"}
+              </Link>
+            </div>
           </div>
 
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5">
@@ -407,6 +466,40 @@ export function CustomerDashboard() {
         </section>
 
         {/* Your Unlocked Softwares */}
+        {smartSuggestion && (
+          <section className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/60 p-5 shadow-sm">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                  <Sparkles className="h-3 w-3" /> {smartSuggestion.badge}
+                </span>
+                <h3 className="mt-2 text-base font-extrabold text-slate-950">
+                  {smartSuggestion.title}
+                </h3>
+                <p className="mt-1 text-xs text-slate-700">{smartSuggestion.reason}</p>
+                <p className="mt-0.5 text-[11px] font-semibold text-emerald-700">
+                  ✓ {smartSuggestion.benefit}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
+                  href={smartSuggestion.ctaHref}
+                  className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm"
+                >
+                  {smartSuggestion.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => dismissSuggestion(smartSuggestion.key)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-500 hover:bg-slate-50"
+                >
+                  Not Now
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>

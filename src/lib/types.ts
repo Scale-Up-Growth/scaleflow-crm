@@ -1,5 +1,13 @@
 export type AccentColorKey = "indigo" | "emerald" | "blue" | "violet";
 
+export interface ProductUpdateNote {
+  id: string;
+  productId: string;
+  title: string;
+  detail: string;
+  createdAt: string;
+}
+
 export interface BrandSettings {
   brandName: string;
   tagline: string;
@@ -16,6 +24,7 @@ export interface BrandSettings {
   announcementHref: string;
   siteUrl: string;
   tutorialVideos?: Record<string, string>;
+  productUpdates?: ProductUpdateNote[];
 }
 
 export interface CustomerAccess {

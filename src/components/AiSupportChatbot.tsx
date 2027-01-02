@@ -138,6 +138,8 @@ export function AiSupportChatbot() {
   }, [messages, open, busy]);
 
   const quickQuestions = getContextQuickQuestions(pathname, lang);
+  // Never float our SaaS sales widget on top of a client's own public /bot/[slug] page
+  if (pathname.startsWith("/bot/")) return null;
   const waHref = `https://wa.me/${state.brand.whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(
     `Hi ${state.brand.brandName}, I need help with software selection / setup.`
   )}`;

@@ -39,6 +39,12 @@ export interface BotQrLocation {
   scans: number;
 }
 
+export interface UnansweredQuestion {
+  id: string;
+  question: string;
+  askedAt: string;
+}
+
 export interface BotLead {
   id: string;
   name: string;
@@ -73,6 +79,12 @@ export interface BotConfig {
   instagramVerifyToken?: string;
   instagramTriggers?: InstagramTrigger[];
   qrLocations?: BotQrLocation[];
+  // Master Business Brain fields
+  address?: string;
+  timings?: string;
+  usp?: string;
+  websiteUrl?: string;
+  unansweredQuestions?: UnansweredQuestion[];
 }
 
 export interface BotWorkspaceState {

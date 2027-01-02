@@ -36,7 +36,7 @@ interface SpeechRecognitionLike {
 }
 
 export function PublicBotClient({ slug }: { slug: string }) {
-  const { botState, captureBotLead, incrementStats } = useBotStore();
+  const { botState, captureBotLead, incrementStats, logUnansweredQuestion } = useBotStore();
   const { config } = botState;
   const searchParams = useSearchParams();
   const isVoiceMode = searchParams.get("mode") === "voice";
@@ -104,9 +104,11 @@ export function PublicBotClient({ slug }: { slug: string }) {
       const data = (await res.json()) as {
         reply?: string;
         suggestLeadCapture?: boolean;
+        unanswered?: boolean;
         stage?: string;
       };
       if (data.stage === "objection") incrementStats({ objections: 1 });
+      if (data.unanswered) logUnansweredQuestion(text);
       if (data.suggestLeadCapture) setShowCapture(true);
       const replyText = data.reply || "How can I help you today?";
       setMsgs((prev) => [...prev, { id: `b-${id}`, role: "bot", text: replyText }]);

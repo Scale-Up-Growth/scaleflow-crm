@@ -109,7 +109,7 @@ export function HomeClient() {
                 href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
                 className="brand-bg inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:-translate-y-0.5"
               >
-                {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Card)"}
+                {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Credit Card Needed)"}
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
               <button
@@ -700,7 +700,7 @@ export function HomeClient() {
               href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
               className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:-translate-y-0.5"
             >
-              {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Card)"}{" "}
+              {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Credit Card Needed)"}{" "}
               <ArrowUpRight className="h-4 w-4" />
             </Link>
             <Link

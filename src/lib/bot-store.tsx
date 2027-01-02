@@ -306,6 +306,11 @@ const DEFAULT_CHANNEL_EXTRAS = {
     { id: "qrl-3", label: "Visiting Card", placement: "Back Side QR", scans: 19 },
     { id: "qrl-4", label: "Exhibition Stall", placement: "Roll-up Banner", scans: 35 },
   ] as BotQrLocation[],
+  address: "MI Road, Near Panch Batti, Jaipur",
+  timings: "Mon–Sat, 10:00 AM – 7:30 PM",
+  usp: "Unlimited team users, zero per-seat tax & 5-minute AI setup for any business.",
+  websiteUrl: "",
+  unansweredQuestions: [],
 };
 
 function buildDefaultState(): BotWorkspaceState {
@@ -352,7 +357,12 @@ interface BotStoreContextValue {
   updateProduct: (id: string, patch: Partial<BotProductItem>) => void;
   deleteProduct: (id: string) => void;
   addObjection: (item: Omit<BotObjection, "id">) => void;
+  updateObjection: (id: string, patch: Partial<BotObjection>) => void;
   deleteObjection: (id: string) => void;
+  applyScannedBrain: (brain: Partial<BotConfig>) => void;
+  logUnansweredQuestion: (question: string) => void;
+  resolveUnansweredQuestion: (id: string, keywordTrigger: string, answer: string) => void;
+  dismissUnansweredQuestion: (id: string) => void;
   addInstagramTrigger: (item: Omit<InstagramTrigger, "id">) => void;
   deleteInstagramTrigger: (id: string) => void;
   addQrLocation: (item: Omit<BotQrLocation, "id" | "scans">) => void;
@@ -505,12 +515,115 @@ export function BotStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const updateObjection = useCallback((id: string, patch: Partial<BotObjection>) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        objections: prev.config.objections.map((o) => (o.id === id ? { ...o, ...patch } : o)),
+      },
+    }));
+  }, []);
+
   const deleteObjection = useCallback((id: string) => {
     setBotState((prev) => ({
       ...prev,
       config: {
         ...prev.config,
         objections: prev.config.objections.filter((o) => o.id !== id),
+      },
+    }));
+  }, []);
+
+  const applyScannedBrain = useCallback((brain: Partial<BotConfig>) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        businessName: brain.businessName || prev.config.businessName,
+        city: brain.city !== undefined && brain.city !== "" ? brain.city : prev.config.city,
+        whatsappNumber:
+          brain.whatsappNumber && brain.whatsappNumber.trim()
+            ? brain.whatsappNumber.trim()
+            : prev.config.whatsappNumber,
+        address:
+          brain.address !== undefined && brain.address !== "" ? brain.address : prev.config.address,
+        timings:
+          brain.timings !== undefined && brain.timings !== "" ? brain.timings : prev.config.timings,
+        usp: brain.usp !== undefined && brain.usp !== "" ? brain.usp : prev.config.usp,
+        websiteUrl:
+          brain.websiteUrl !== undefined && brain.websiteUrl !== ""
+            ? brain.websiteUrl
+            : prev.config.websiteUrl,
+        offerBanner:
+          brain.offerBanner !== undefined && brain.offerBanner !== ""
+            ? brain.offerBanner
+            : prev.config.offerBanner,
+        welcomeMessage:
+          brain.welcomeMessage && brain.welcomeMessage.trim()
+            ? brain.welcomeMessage
+            : prev.config.welcomeMessage,
+        products:
+          Array.isArray(brain.products) && brain.products.length > 0
+            ? brain.products
+            : prev.config.products,
+        objections:
+          Array.isArray(brain.objections) && brain.objections.length > 0
+            ? brain.objections
+            : prev.config.objections,
+      },
+    }));
+  }, []);
+
+  const logUnansweredQuestion = useCallback((question: string) => {
+    const clean = question.trim();
+    if (clean.length < 6) return;
+    setBotState((prev) => {
+      const existing = prev.config.unansweredQuestions || [];
+      if (existing.some((q) => q.question.toLowerCase() === clean.toLowerCase())) {
+        return prev;
+      }
+      return {
+        ...prev,
+        config: {
+          ...prev.config,
+          unansweredQuestions: [
+            { id: makeId("uq"), question: clean, askedAt: new Date().toISOString() },
+            ...existing,
+          ].slice(0, 25),
+        },
+      };
+    });
+  }, []);
+
+  const resolveUnansweredQuestion = useCallback(
+    (id: string, keywordTrigger: string, answer: string) => {
+      if (!answer.trim()) return;
+      setBotState((prev) => ({
+        ...prev,
+        config: {
+          ...prev.config,
+          objections: [
+            {
+              id: makeId("bo"),
+              trigger: keywordTrigger.trim(),
+              response: answer.trim(),
+            },
+            ...prev.config.objections,
+          ],
+          unansweredQuestions: (prev.config.unansweredQuestions || []).filter((q) => q.id !== id),
+        },
+      }));
+    },
+    []
+  );
+
+  const dismissUnansweredQuestion = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        unansweredQuestions: (prev.config.unansweredQuestions || []).filter((q) => q.id !== id),
       },
     }));
   }, []);
@@ -616,7 +729,12 @@ export function BotStoreProvider({ children }: { children: React.ReactNode }) {
         updateProduct,
         deleteProduct,
         addObjection,
+        updateObjection,
         deleteObjection,
+        applyScannedBrain,
+        logUnansweredQuestion,
+        resolveUnansweredQuestion,
+        dismissUnansweredQuestion,
         addInstagramTrigger,
         deleteInstagramTrigger,
         addQrLocation,

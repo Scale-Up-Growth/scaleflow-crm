@@ -454,7 +454,7 @@ export function CrmWorkspace() {
                   : "border-slate-200 bg-slate-50 text-slate-700"
               }`}
             >
-              <option value="msme">Template: General MSME</option>
+              <option value="msme">Works for Any Business (Universal)</option>
               <option value="real_estate">Template: Real Estate</option>
               <option value="agency">Template: Digital Agency</option>
               <option value="hospitality">Template: Hotel / Events</option>

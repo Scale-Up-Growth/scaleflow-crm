@@ -24,12 +24,20 @@ const BUSINESS_TYPES = [
   "Digital Marketing / Agency",
   "Real Estate / Builder",
   "Manufacturing / B2B Trader",
+  "Retail Shop / Showroom",
+  "Jewellery / Fashion / Boutique",
+  "Salon / Beauty / Spa",
+  "Gym / Fitness / Yoga Studio",
+  "Clinic / Dental / Diagnostic",
+  "Coaching / Education / Institute",
+  "Solar / Hardware / Electronics",
+  "CA / Legal / Consulting Firm",
+  "Travel / Tour / Transport",
   "Hotel / Resort / Homestay",
   "Restaurant / Cafe / Cloud Kitchen",
   "Events / Wedding / Party Venue",
-  "Retail Shop / Showroom",
-  "Clinic / Salon / Coaching",
-  "Service / Contractor / Other",
+  "D2C Brand / E-commerce",
+  "Other / My Own Business (Custom)",
 ];
 
 const TEAM_SIZES = ["1–5", "6–15", "16–50", "50+"];
@@ -52,6 +60,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
   const [businessType, setBusinessType] = useState(BUSINESS_TYPES[0]);
+  const [customBusinessType, setCustomBusinessType] = useState("");
   const [teamSize, setTeamSize] = useState("1–5");
   const [selectedProducts, setSelectedProducts] = useState<string[]>(["sales-crm"]);
   const [busy, setBusy] = useState(false);
@@ -98,6 +107,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       return;
     }
 
+    const resolvedBusinessType =
+      businessType === "Other / My Own Business (Custom)" && customBusinessType.trim()
+        ? customBusinessType.trim()
+        : businessType;
+
     const res = await signUp({
       email,
       password,
@@ -105,7 +119,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       businessName,
       phone,
       city,
-      businessType,
+      businessType: resolvedBusinessType,
       teamSize,
       selectedProducts,
     });
@@ -308,6 +322,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                     </select>
                   </div>
                 </div>
+                {businessType === "Other / My Own Business (Custom)" && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-indigo-700">
+                      Enter Your Business Type *
+                    </label>
+                    <input
+                      required
+                      value={customBusinessType}
+                      onChange={(e) => setCustomBusinessType(e.target.value)}
+                      placeholder="e.g. Modular Kitchens, Optical Shop, Interior Studio..."
+                      className="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:bg-white"
+                    />
+                  </div>
+                )}
               </>
             )}
 
@@ -353,7 +381,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 ? "Please wait..."
                 : mode === "login"
                 ? "Sign In to My Dashboard →"
-                : "Start 7-Day Free Trial (No Credit Card) →"}
+                : "Start 7-Day Free Trial (No Credit Card Needed) →"}
             </button>
 
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-[11px] font-semibold text-slate-500">

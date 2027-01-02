@@ -59,7 +59,7 @@ export function ProductAccessGuard({
         <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-7 shadow-2xl sm:p-9">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-700">
-              <CreditCard className="h-3.5 w-3.5" /> 7-Day Free Trial · No Credit Card
+              <CreditCard className="h-3.5 w-3.5" /> 7-Day Free Trial · No Credit Card Needed
             </span>
             <Link href="/" className="text-xs font-semibold text-slate-500 hover:text-slate-900">
               ← Website
@@ -106,7 +106,7 @@ export function ProductAccessGuard({
               href={signupHref}
               className="brand-bg inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-500/20"
             >
-              Start 7-Day Free Trial <ArrowRight className="h-4 w-4" />
+              Start 7-Day Free Trial (No Credit Card Needed) <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href={loginHref}

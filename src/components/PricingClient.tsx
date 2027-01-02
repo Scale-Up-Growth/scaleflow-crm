@@ -342,7 +342,7 @@ export function PricingClient() {
                       }
                       className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      {auth.user ? "Open Workspace →" : "Start 7-Day Free Trial (No Card) →"}
+                      {auth.user ? "Open Workspace →" : "Start 7-Day Free Trial (No Credit Card Needed) →"}
                     </Link>
                   )}
                 </div>

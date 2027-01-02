@@ -7,7 +7,7 @@ type SalesStage = "discovery" | "pitch" | "objection" | "closing";
 function classifyAndBuildFallback(
   message: string,
   config: BotConfig
-): { reply: string; stage: SalesStage; suggestLeadCapture: boolean } {
+): { reply: string; stage: SalesStage; suggestLeadCapture: boolean; unanswered?: boolean } {
   const q = message.toLowerCase();
   const isHi = config.language === "hinglish";
   const topProd = config.products[0];
@@ -29,6 +29,46 @@ function classifyAndBuildFallback(
       stage: "discovery",
       suggestLeadCapture: false,
     };
+  }
+
+  // Address / Location / Timings / Open hours
+  if (
+    q.includes("timing") ||
+    q.includes("time") ||
+    q.includes("open") ||
+    q.includes("close") ||
+    q.includes("baje") ||
+    q.includes("address") ||
+    q.includes("location") ||
+    q.includes("kahan") ||
+    q.includes("where") ||
+    q.includes("map")
+  ) {
+    const parts: string[] = [];
+    if (config.address) parts.push(`📍 Address: ${config.address}`);
+    if (config.timings) parts.push(`⏰ Timings: ${config.timings}`);
+    if (parts.length > 0) {
+      return {
+        reply: isHi
+          ? `${config.businessName} details:\n${parts.join("\n")}\n\nKya main aapki visit/call slot confirm kar doon? Apna Name & WhatsApp bhej dijiye!`
+          : `${config.businessName} details:\n${parts.join("\n")}\n\nWould you like me to reserve a visit or callback slot?`,
+        stage: "pitch",
+        suggestLeadCapture: true,
+      };
+    }
+  }
+
+  // USP / Speciality
+  if (q.includes("special") || q.includes("khaas") || q.includes("why you") || q.includes("best kyu")) {
+    if (config.usp) {
+      return {
+        reply: isHi
+          ? `${config.businessName} ki khaas baat: ${config.usp}\n${config.offerBanner ? `🎁 Current Offer: ${config.offerBanner}\n` : ""}Apna WhatsApp number share karein — exact details bhej deta hoon!`
+          : `What makes ${config.businessName} stand out: ${config.usp}\n${config.offerBanner ? `🎁 Offer: ${config.offerBanner}\n` : ""}Share your WhatsApp below for instant details!`,
+        stage: "pitch",
+        suggestLeadCapture: true,
+      };
+    }
   }
 
   // Closing / Booking intent
@@ -116,17 +156,33 @@ function classifyAndBuildFallback(
     };
   }
 
-  // Default discovery + catalog summary
-  const list = config.products
-    .slice(0, 3)
-    .map((p) => `• ${p.name} — ₹${p.price.toLocaleString("en-IN")} (${p.billingLabel})`)
-    .join("\n");
+  // Generic greetings → discovery catalog summary
+  const wordCount = message.trim().split(/\s+/).length;
+  const isGreeting = /^(hi|hii|hello|hey|namaste|menu|options|list|products|services|help)\b/i.test(
+    message.trim()
+  );
+  if (isGreeting || wordCount <= 2) {
+    const list = config.products
+      .slice(0, 3)
+      .map((p) => `• ${p.name} — ₹${p.price.toLocaleString("en-IN")} (${p.billingLabel})`)
+      .join("\n");
+    return {
+      reply: isHi
+        ? `${config.businessName} (${config.city}) mein aapka swagat hai! Hamare top options:\n${list}\n\nAapko kis cheez ki requirement hai? Main exact fayda aur best offer bata deta hoon!`
+        : `Welcome to ${config.businessName} (${config.city})! Our popular options:\n${list}\n\nWhich one matches your goal? I can share exact benefits and today's offer.`,
+      stage: "discovery",
+      suggestLeadCapture: false,
+    };
+  }
+
+  // STRICT ZERO-GUESSING HANDOFF for uncovered custom questions (self-learning!)
   return {
     reply: isHi
-      ? `${config.businessName} (${config.city}) mein aapka swagat hai! Hamare top options:\n${list}\n\nAapko kis cheez ki requirement hai? Main exact fayda aur best offer bata deta hoon!`
-      : `Welcome to ${config.businessName} (${config.city})! Our popular options:\n${list}\n\nWhich one matches your goal? I can share exact benefits and today's offer.`,
-    stage: "discovery",
-    suggestLeadCapture: false,
+      ? `Is sawaal ka exact confirmation main galat guess nahi karna chahta! Hamare owner aapko 5 min mein WhatsApp par 100% sahi jawab de denge — niche apna Name & WhatsApp Number share kar dijiye!`
+      : `I want to give you 100% accurate info instead of guessing! Share your Name & WhatsApp Number below and our team will confirm this exact detail in 5 minutes.`,
+    stage: "closing",
+    suggestLeadCapture: true,
+    unanswered: true,
   };
 }
 
@@ -174,12 +230,16 @@ Language: ${
 
 STRICT RULES:
 1. ONLY discuss and sell "${config.businessName}" products/services listed below. Politely refuse off-topic questions and pivot back to how you can help them.
-2. Highlight BOTH the benefit AND what the buyer loses if they delay (using the exact "Loss without buying" points).
-3. Handle objections smoothly using the trained rebuttals below.
-4. End every pitch/objection answer by asking them to share their Name & WhatsApp number (or click the booking form below).
+2. STRICT ZERO-GUESSING RULE: ONLY quote prices, offers, timings, addresses, and policies explicitly listed below. NEVER invent fake rates, guarantees, or delivery timelines. If asked something not listed below, say our owner will confirm on WhatsApp within 5 minutes and ask for their Name & WhatsApp Number.
+3. Highlight BOTH the benefit AND what the buyer loses if they delay (using the exact "Loss without buying" points).
+4. Handle objections smoothly using the trained rebuttals below.
 5. Keep replies concise (under 110 words), easy to read on mobile.
 
-OFFER BANNER: ${config.offerBanner || "Ask for today's best offer."}
+BUSINESS DETAILS:
+- USP / Speciality: ${config.usp || "Trusted quality & responsive support"}
+- Address: ${config.address || config.city || "Contact us for exact address"}
+- Timings: ${config.timings || "Contact us for timings"}
+- OFFER BANNER: ${config.offerBanner || "Ask for today's best offer."}
 
 PRODUCTS:
 ${catalogText}
@@ -208,6 +268,7 @@ ${objectionsText}`;
         reply: gemini.text,
         stage: fallback.stage,
         suggestLeadCapture: fallback.suggestLeadCapture || /whatsapp|name|number|book|demo/i.test(gemini.text),
+        unanswered: Boolean(fallback.unanswered),
         engine: "gemini",
       });
     }
@@ -216,6 +277,7 @@ ${objectionsText}`;
       reply: fallback.reply,
       stage: fallback.stage,
       suggestLeadCapture: fallback.suggestLeadCapture,
+      unanswered: Boolean(fallback.unanswered),
       engine: "smart-local",
     });
   } catch {

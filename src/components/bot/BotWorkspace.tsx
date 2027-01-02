@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Mic,
   MicOff,
+  Pencil,
   Plus,
   QrCode,
   RotateCcw,
@@ -30,6 +31,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { BOT_INDUSTRY_PRESETS, useBotStore } from "@/lib/bot-store";
+import { BusinessBrainStudio } from "./BusinessBrainStudio";
 import type { BotChannelMode, BotIndustryKey, BotSalesStyle } from "@/lib/bot-types";
 import { formatINR, formatShortDate } from "@/lib/helpers";
 
@@ -108,9 +110,12 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
     updateConfig,
     applyIndustryPreset,
     addProduct,
+    updateProduct,
     deleteProduct,
     addObjection,
+    updateObjection,
     deleteObjection,
+    logUnansweredQuestion,
     addInstagramTrigger,
     deleteInstagramTrigger,
     addQrLocation,
@@ -141,6 +146,10 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
   // New Objection form
   const [newObjTrigger, setNewObjTrigger] = useState("");
   const [newObjResp, setNewObjResp] = useState("");
+
+  // Inline Edit anytime states (Products & Objections)
+  const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [editingObjId, setEditingObjId] = useState<string | null>(null);
 
   // New Instagram Trigger form
   const [igKeyword, setIgKeyword] = useState("");
@@ -252,11 +261,15 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
         reply?: string;
         stage?: SalesStage;
         suggestLeadCapture?: boolean;
+        unanswered?: boolean;
         engine?: "gemini" | "smart-local";
       };
       if (data.stage) {
         setSimStage(data.stage);
         if (data.stage === "objection") incrementStats({ objections: 1 });
+      }
+      if (data.unanswered) {
+        logUnansweredQuestion(text);
       }
       if (data.suggestLeadCapture) setSimShowCapture(true);
       if (data.engine) setSimEngine(data.engine);
@@ -964,7 +977,9 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
 
         {/* TAB: BOT BUILDER & TRAINING */}
         {tab === "builder" && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div>
+            <BusinessBrainStudio onToast={showToast} />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-5">
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-extrabold text-slate-950">
@@ -1056,6 +1071,41 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
                   </div>
                 </div>
                 <div>
+                  <label className="text-[11px] font-semibold text-slate-500">
+                    Speciality / USP (Bot uses this to convince buyers!)
+                  </label>
+                  <input
+                    value={config.usp || ""}
+                    onChange={(e) => updateConfig({ usp: e.target.value })}
+                    placeholder="e.g. 10+ years trusted, transparent rates, 24×7 support"
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-500">
+                      Address / Location
+                    </label>
+                    <input
+                      value={config.address || ""}
+                      onChange={(e) => updateConfig({ address: e.target.value })}
+                      placeholder="Full shop/office address"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-500">
+                      Shop / Office Timings
+                    </label>
+                    <input
+                      value={config.timings || ""}
+                      onChange={(e) => updateConfig({ timings: e.target.value })}
+                      placeholder="Mon–Sat, 10 AM – 8 PM"
+                      className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
                   <label className="text-[11px] font-semibold text-slate-500">Offer Banner</label>
                   <input
                     value={config.offerBanner}
@@ -1081,33 +1131,101 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
                   Products / Offers Trained ({config.products.length})
                 </h2>
                 <div className="mt-3 space-y-3">
-                  {config.products.map((p) => (
-                    <div key={p.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-extrabold text-slate-900">
-                            {p.name}{" "}
-                            <span className="brand-text ml-1 text-xs">
-                              {formatINR(p.price)} ({p.billingLabel})
-                            </span>
-                          </p>
-                          <p className="mt-1 text-xs text-emerald-800">
-                            <strong>✓ Fayda:</strong> {p.benefit}
-                          </p>
-                          <p className="mt-0.5 text-xs text-rose-700">
-                            <strong>⚠ Loss if delayed:</strong> {p.lossWithout}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => deleteProduct(p.id)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                  {config.products.map((p) => {
+                    const isEditing = editingProdId === p.id;
+                    return (
+                      <div key={p.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                              <input
+                                value={p.name}
+                                onChange={(e) => updateProduct(p.id, { name: e.target.value })}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                                placeholder="Name"
+                              />
+                              <input
+                                type="number"
+                                value={p.price}
+                                onChange={(e) =>
+                                  updateProduct(p.id, { price: Number(e.target.value) || 0 })
+                                }
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                                placeholder="Price ₹"
+                              />
+                              <input
+                                value={p.billingLabel}
+                                onChange={(e) =>
+                                  updateProduct(p.id, { billingLabel: e.target.value })
+                                }
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                                placeholder="per month / package"
+                              />
+                            </div>
+                            <input
+                              value={p.benefit}
+                              onChange={(e) => updateProduct(p.id, { benefit: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              placeholder="Key Benefit"
+                            />
+                            <input
+                              value={p.lossWithout}
+                              onChange={(e) =>
+                                updateProduct(p.id, { lossWithout: e.target.value })
+                              }
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              placeholder="Loss Without Buying"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProdId(null);
+                                showToast("Product updated live!");
+                              }}
+                              className="brand-bg rounded-lg px-3.5 py-1.5 text-[11px] font-bold text-white"
+                            >
+                              ✓ Save Changes
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-extrabold text-slate-900">
+                                {p.name}{" "}
+                                <span className="brand-text ml-1 text-xs">
+                                  {formatINR(p.price)} ({p.billingLabel})
+                                </span>
+                              </p>
+                              <p className="mt-1 text-xs text-emerald-800">
+                                <strong>✓ Fayda:</strong> {p.benefit}
+                              </p>
+                              <p className="mt-0.5 text-xs text-rose-700">
+                                <strong>⚠ Loss if delayed:</strong> {p.lossWithout}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingProdId(p.id)}
+                                aria-label="Edit product"
+                                className="rounded-lg p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteProduct(p.id)}
+                                aria-label="Delete product"
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <form
                   onSubmit={(e) => {
@@ -1177,26 +1295,70 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
                   Objection Rebuttal Playbook ({config.objections.length})
                 </h2>
                 <div className="mt-3 space-y-2">
-                  {config.objections.map((o) => (
-                    <div
-                      key={o.id}
-                      className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
-                    >
-                      <div>
-                        <p className="text-[11px] font-bold text-indigo-700">
-                          When buyer says: &ldquo;{o.trigger}&rdquo;
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-700">{o.response}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteObjection(o.id)}
-                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  {config.objections.map((o) => {
+                    const isEditing = editingObjId === o.id;
+                    return (
+                      <div
+                        key={o.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-3"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <input
+                              value={o.trigger}
+                              onChange={(e) => updateObjection(o.id, { trigger: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                              placeholder="Trigger keywords"
+                            />
+                            <textarea
+                              rows={2}
+                              value={o.response}
+                              onChange={(e) => updateObjection(o.id, { response: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              placeholder="Bot reply"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingObjId(null);
+                                showToast("Objection reply updated!");
+                              }}
+                              className="brand-bg rounded-lg px-3 py-1 text-[11px] font-bold text-white"
+                            >
+                              ✓ Save Reply
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-[11px] font-bold text-indigo-700">
+                                When buyer says: &ldquo;{o.trigger}&rdquo;
+                              </p>
+                              <p className="mt-0.5 text-xs text-slate-700">{o.response}</p>
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setEditingObjId(o.id)}
+                                aria-label="Edit objection"
+                                className="rounded-lg p-1 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteObjection(o.id)}
+                                aria-label="Delete objection"
+                                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
                 <form
                   onSubmit={(e) => {
@@ -1229,6 +1391,7 @@ export function BotWorkspace({ channelMode = "website" }: { channelMode?: BotCha
                   </button>
                 </form>
               </div>
+            </div>
             </div>
           </div>
         )}

@@ -26,18 +26,25 @@ export function ProductPageClient({ productId }: { productId: string }) {
       {/* Product Hero */}
       <section className="grid-backdrop border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 lg:px-8 lg:py-24">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700">
             <span
               className={`h-2 w-2 rounded-full ${
                 isLive ? "bg-emerald-500" : "bg-amber-500"
               }`}
             />
             {isLive
-              ? "Live Now · 7-Day Free Trial (No Credit Card)"
+              ? "Live Now · 7-Day Free Trial (No Credit Card Needed)"
               : product.status === "early_access"
               ? "Early Access · Founder Pricing Open"
               : "Coming Soon · Join Priority Waitlist"}
           </div>
+          {product.id !== "restaurant-software" && product.id !== "hotel-management" && (
+            <div className="mt-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                ✓ Works for Every Business &amp; Industry
+              </span>
+            </div>
+          )}
 
           <div className="mx-auto mt-6 flex h-16 w-16 items-center justify-center rounded-2xl brand-bg text-white shadow-lg shadow-indigo-500/20">
             <ProductIcon icon={product.icon} className="h-8 w-8" />
@@ -58,7 +65,7 @@ export function ProductPageClient({ productId }: { productId: string }) {
                   href={auth.user ? getProductRoute(product.id) : `/signup?product=${product.id}`}
                   className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition"
                 >
-                  {auth.user ? "Open Workspace" : "Start 7-Day Free Trial (No Card)"}{" "}
+                  {auth.user ? "Open Workspace" : "Start 7-Day Free Trial (No Credit Card Needed)"}{" "}
                   <ArrowUpRight className="h-4 w-4" />
                 </Link>
                 <button

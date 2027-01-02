@@ -92,7 +92,7 @@ export function PricingClient() {
           </p>
 
           {/* Category-Grouped Product Selector Pills */}
-          <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-4 text-left md:grid-cols-3">
+          <div className="mx-auto mt-8 grid max-w-6xl grid-cols-1 gap-4 text-left md:grid-cols-2 lg:grid-cols-4">
             {PRODUCT_CATEGORIES.map((cat) => {
               const catProducts = visibleProducts.filter((p) =>
                 cat.productIds.includes(p.id)

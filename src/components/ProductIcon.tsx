@@ -1,7 +1,9 @@
 import {
   Bot,
   Building2,
+  Instagram,
   MessageCircle,
+  Mic,
   QrCode,
   ScanFace,
   SearchCheck,
@@ -25,6 +27,10 @@ export function ProductIcon({
       return <MessageCircle className={className} />;
     case "bot":
       return <Bot className={className} />;
+    case "instagram":
+      return <Instagram className={className} />;
+    case "voice":
+      return <Mic className={className} />;
     case "qr":
       return <QrCode className={className} />;
     case "attendance":

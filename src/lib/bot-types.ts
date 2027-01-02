@@ -6,6 +6,8 @@ export type BotIndustryKey =
   | "hotel"
   | "b2b";
 
+export type BotChannelMode = "website" | "whatsapp" | "instagram" | "voice_qr";
+
 export type BotSalesStyle = "advisor" | "roi_closer" | "urgency";
 
 export interface BotProductItem {
@@ -21,6 +23,20 @@ export interface BotObjection {
   id: string;
   trigger: string;
   response: string;
+}
+
+export interface InstagramTrigger {
+  id: string;
+  keyword: string;
+  commentReply: string;
+  dmOpening: string;
+}
+
+export interface BotQrLocation {
+  id: string;
+  label: string;
+  placement: string;
+  scans: number;
 }
 
 export interface BotLead {
@@ -47,6 +63,16 @@ export interface BotConfig {
   welcomeMessage: string;
   products: BotProductItem[];
   objections: BotObjection[];
+  // Channel-specific config
+  voiceEnabled?: boolean;
+  widgetLabel?: string;
+  whatsappVerifyToken?: string;
+  whatsappPhoneNumberId?: string;
+  whatsappAccessToken?: string;
+  instagramHandle?: string;
+  instagramVerifyToken?: string;
+  instagramTriggers?: InstagramTrigger[];
+  qrLocations?: BotQrLocation[];
 }
 
 export interface BotWorkspaceState {

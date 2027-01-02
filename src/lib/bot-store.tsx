@@ -7,7 +7,9 @@ import type {
   BotLead,
   BotObjection,
   BotProductItem,
+  BotQrLocation,
   BotWorkspaceState,
+  InstagramTrigger,
 } from "./bot-types";
 import { getSupabaseClient } from "./supabase";
 import { useAppStore } from "./store";
@@ -270,12 +272,49 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+const DEFAULT_CHANNEL_EXTRAS = {
+  voiceEnabled: true,
+  widgetLabel: "Chat with AI",
+  whatsappVerifyToken: "scaleflow_wa_bot_2026",
+  whatsappPhoneNumberId: "",
+  whatsappAccessToken: "",
+  instagramHandle: "@scaleupgrowth.ai",
+  instagramVerifyToken: "scaleflow_ig_bot_2026",
+  instagramTriggers: [
+    {
+      id: "igt-1",
+      keyword: "PRICE",
+      commentReply: "Sent exact price & today's offer in your DM {username}! Please check.",
+      dmOpening: "Namaste! Aapne hamari Reel par PRICE comment kiya tha — yahan hai exact rate & limited-time offer:",
+    },
+    {
+      id: "igt-2",
+      keyword: "DEMO",
+      commentReply: "Free demo link aapke DM mein bhej diya {username}!",
+      dmOpening: "Hi! Free 7-Day Trial / Demo slot lock karne ke liye apna WhatsApp number share karein:",
+    },
+    {
+      id: "igt-3",
+      keyword: "LINK",
+      commentReply: "Check DM {username} — direct link bhej diya hai!",
+      dmOpening: "Here is today's exclusive offer link & pricing breakdown:",
+    },
+  ] as InstagramTrigger[],
+  qrLocations: [
+    { id: "qrl-1", label: "Reception Counter", placement: "Desk Standee", scans: 42 },
+    { id: "qrl-2", label: "Entrance Poster", placement: "Glass Door A4", scans: 28 },
+    { id: "qrl-3", label: "Visiting Card", placement: "Back Side QR", scans: 19 },
+    { id: "qrl-4", label: "Exhibition Stall", placement: "Roll-up Banner", scans: 35 },
+  ] as BotQrLocation[],
+};
+
 function buildDefaultState(): BotWorkspaceState {
   const preset = BOT_INDUSTRY_PRESETS.agency.config;
   return {
     config: {
       slug: "live",
       whatsappNumber: "919876543210",
+      ...DEFAULT_CHANNEL_EXTRAS,
       ...preset,
     },
     leads: [
@@ -314,6 +353,10 @@ interface BotStoreContextValue {
   deleteProduct: (id: string) => void;
   addObjection: (item: Omit<BotObjection, "id">) => void;
   deleteObjection: (id: string) => void;
+  addInstagramTrigger: (item: Omit<InstagramTrigger, "id">) => void;
+  deleteInstagramTrigger: (id: string) => void;
+  addQrLocation: (item: Omit<BotQrLocation, "id" | "scans">) => void;
+  deleteQrLocation: (id: string) => void;
   captureBotLead: (lead: Omit<BotLead, "id" | "pushedToCrm" | "createdAt">) => BotLead;
   markLeadPushedToCrm: (id: string) => void;
   incrementStats: (delta?: { conversations?: number; objections?: number }) => void;
@@ -334,7 +377,25 @@ export function BotStoreProvider({ children }: { children: React.ReactNode }) {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<BotWorkspaceState>;
         if (parsed.config && Array.isArray(parsed.config.products)) {
-          setBotState((prev) => ({ ...prev, ...parsed }));
+          setBotState((prev) => ({
+            ...prev,
+            ...parsed,
+            config: {
+              ...DEFAULT_CHANNEL_EXTRAS,
+              ...prev.config,
+              ...parsed.config,
+              instagramTriggers:
+                Array.isArray(parsed.config?.instagramTriggers) &&
+                parsed.config.instagramTriggers.length > 0
+                  ? parsed.config.instagramTriggers
+                  : DEFAULT_CHANNEL_EXTRAS.instagramTriggers,
+              qrLocations:
+                Array.isArray(parsed.config?.qrLocations) &&
+                parsed.config.qrLocations.length > 0
+                  ? parsed.config.qrLocations
+                  : DEFAULT_CHANNEL_EXTRAS.qrLocations,
+            },
+          }));
         }
       }
     } catch {
@@ -454,6 +515,52 @@ export function BotStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addInstagramTrigger = useCallback((item: Omit<InstagramTrigger, "id">) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        instagramTriggers: [
+          ...(prev.config.instagramTriggers || []),
+          { ...item, id: makeId("igt"), keyword: item.keyword.toUpperCase().trim() },
+        ],
+      },
+    }));
+  }, []);
+
+  const deleteInstagramTrigger = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        instagramTriggers: (prev.config.instagramTriggers || []).filter((t) => t.id !== id),
+      },
+    }));
+  }, []);
+
+  const addQrLocation = useCallback((item: Omit<BotQrLocation, "id" | "scans">) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        qrLocations: [
+          ...(prev.config.qrLocations || []),
+          { ...item, id: makeId("qrl"), scans: 0 },
+        ],
+      },
+    }));
+  }, []);
+
+  const deleteQrLocation = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        qrLocations: (prev.config.qrLocations || []).filter((q) => q.id !== id),
+      },
+    }));
+  }, []);
+
   const captureBotLead = useCallback(
     (lead: Omit<BotLead, "id" | "pushedToCrm" | "createdAt">): BotLead => {
       const created: BotLead = {
@@ -510,6 +617,10 @@ export function BotStoreProvider({ children }: { children: React.ReactNode }) {
         deleteProduct,
         addObjection,
         deleteObjection,
+        addInstagramTrigger,
+        deleteInstagramTrigger,
+        addQrLocation,
+        deleteQrLocation,
         captureBotLead,
         markLeadPushedToCrm,
         incrementStats,

@@ -161,7 +161,13 @@ function mergeProducts(loaded: ProductItem[]): ProductItem[] {
       // Auto-activate Hotel Management Suite Live Now (unless owner hid it)
       result.push({ ...def, status: "live" });
     } else if (def.id === "ai-sales-bot" && (saved.status === "early_access" || saved.status === "coming_soon")) {
-      // Auto-activate AI Sales Closer Bot Live Now (unless owner hid it)
+      // Auto-activate AI Website Sales Bot Live Now (unless owner hid it)
+      result.push({ ...def, status: "live" });
+    } else if (def.id === "whatsapp-ai-bot" && (saved.status === "early_access" || saved.status === "coming_soon")) {
+      result.push({ ...def, status: "live" });
+    } else if (def.id === "instagram-ai-bot" && (saved.status === "early_access" || saved.status === "coming_soon")) {
+      result.push({ ...def, status: "live" });
+    } else if (def.id === "voice-qr-bot" && (saved.status === "early_access" || saved.status === "coming_soon")) {
       result.push({ ...def, status: "live" });
     } else {
       result.push(saved);

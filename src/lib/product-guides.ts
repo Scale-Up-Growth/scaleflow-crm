@@ -4,6 +4,9 @@ export const LIVE_PRODUCT_IDS = [
   "sales-crm",
   "whatsapp-automation",
   "ai-sales-bot",
+  "whatsapp-ai-bot",
+  "instagram-ai-bot",
+  "voice-qr-bot",
   "qr-checkin",
   "attendance",
   "hrm",
@@ -15,6 +18,9 @@ export const PRODUCT_APP_ROUTES: Record<string, string> = {
   "sales-crm": "/app",
   "whatsapp-automation": "/app",
   "ai-sales-bot": "/bot-app",
+  "whatsapp-ai-bot": "/whatsapp-bot-app",
+  "instagram-ai-bot": "/instagram-bot-app",
+  "voice-qr-bot": "/voice-bot-app",
   "qr-checkin": "/qr-app",
   attendance: "/attendance-app",
   hrm: "/hrm-app",
@@ -27,6 +33,15 @@ export function getProductRoute(productId: string): string {
 }
 
 export function getProductIdFromPath(pathname: string): string | null {
+  if (pathname.startsWith("/whatsapp-bot-app") || pathname.startsWith("/whatsapp-ai-bot")) {
+    return "whatsapp-ai-bot";
+  }
+  if (pathname.startsWith("/instagram-bot-app") || pathname.startsWith("/instagram-ai-bot")) {
+    return "instagram-ai-bot";
+  }
+  if (pathname.startsWith("/voice-bot-app") || pathname.startsWith("/voice-qr-bot")) {
+    return "voice-qr-bot";
+  }
   if (pathname.startsWith("/bot-app") || pathname.startsWith("/ai-sales-bot") || pathname.startsWith("/bot/")) {
     return "ai-sales-bot";
   }
@@ -190,12 +205,12 @@ export const PRODUCT_GUIDES: Record<string, ProductGuide> = {
   },
   "ai-sales-bot": {
     productId: "ai-sales-bot",
-    title: "AI Sales Closer Bot Setup",
+    title: "AI Website Sales Bot Setup",
     durationLabel: "3-min interactive guide",
     summary:
-      "Build your own 24×7 AI salesperson trained on your prices, benefits, loss-without-buying framing & objections — share via link, QR, or website embed.",
+      "Launch a floating chat bubble (<script>) or inline embed on your website — trained on prices, benefits, loss-without-buying ROI & Hinglish Voice.",
     proTipHinglish:
-      "Pro Tip: Ek sales rep ki salary ₹20k–₹35k/mo hoti hai — yeh AI Sales Bot 24×7 jaag kar website, Ads & WhatsApp leads ko khud close aur capture karta hai!",
+      "Pro Tip: Apni website ke header/footer mein sirf 1-line `<script>` paste karo — Intercom jaisa bottom-right floating AI salesperson turant live!",
     steps: [
       {
         title: "Pick Your Industry Preset (1 Click)",
@@ -208,19 +223,127 @@ export const PRODUCT_GUIDES: Record<string, ProductGuide> = {
         tip: "Consultative selling converts 2–3× better than plain FAQ replies.",
       },
       {
-        title: "Configure Objection Rebuttals",
-        action: "Add common buyer doubts like 'Price zyada hai', 'Soch ke batata hoon', or 'Staff trained nahi hai' with smart replies.",
+        title: "Configure Objection Rebuttal Playbook",
+        action: "Add common buyer doubts like 'Price zyada hai' or 'Soch ke batata hoon' with persuasive ROI replies.",
         tip: "Gemini AI (when enabled) handles custom buyer phrasing automatically.",
       },
       {
-        title: "Test in Live AI Simulator",
-        action: "Switch to Live AI Simulator → tap test prompts like 'Price zyada hai' → watch the Sales Stage bar move Discovery → Ready to Close.",
-        tip: "Check the Captured Leads & ROI tab to see salary saved every month.",
+        title: "Test Text + Hinglish Voice in Simulator",
+        action: "Switch to Live AI Simulator → tap Mic or type 'Price zyada hai' → verify Discovery → Ready to Close flow.",
+        tip: "Visitors can even toggle Spoken Audio Replies aloud!",
       },
       {
-        title: "Share Public Link, QR Standee or Website Embed",
-        action: "Copy your public /bot/live URL for Instagram/WhatsApp bio, download the QR standee, or paste the 1-line iframe embed on your website.",
+        title: "Paste 1-Line Floating Bubble Script",
+        action: "Open Embed & Share tab → copy the 1-line `<script>` tag for WordPress/Shopify/Wix/HTML, or share /bot/live.",
         tip: "Push any captured hot lead straight to Sales CRM in 1 click!",
+      },
+    ],
+  },
+  "whatsapp-ai-bot": {
+    productId: "whatsapp-ai-bot",
+    title: "WhatsApp AI Auto-Closer Setup",
+    durationLabel: "3-min interactive guide",
+    summary:
+      "Connect Meta WhatsApp Cloud API webhook so AI replies inside WhatsApp 24×7, run Click-to-WhatsApp Ads, and close hot buyers automatically.",
+    proTipHinglish:
+      "Pro Tip: Click-to-WhatsApp Ads chalao — customer 'Hi' bhejega aur raat 2 baje bhi AI exact rate, fayda & offer bhej kar booking lock karega!",
+    steps: [
+      {
+        title: "Train Your WhatsApp Offers & Objections",
+        action: "Open /whatsapp-bot-app → Bot Builder → set WhatsApp Business number, products, ₹ prices & objection replies.",
+        tip: "Short crisp Hinglish answers convert fastest on WhatsApp.",
+      },
+      {
+        title: "Test Inside Green WhatsApp Simulator",
+        action: "Switch to Live Simulator → test buyer questions like 'Price zyada hai' or 'Demo book karna hai'.",
+        tip: "Works immediately in sandbox mode with zero Meta wait.",
+      },
+      {
+        title: "Generate Click-to-WhatsApp Ad Link",
+        action: "Open WhatsApp Webhook & Ads tab → copy your pre-filled wa.me link for Facebook/Instagram Ads & broadcasts.",
+        tip: "Higher reply rates than cold landing page forms.",
+      },
+      {
+        title: "Connect Meta Cloud API Webhook",
+        action: "Copy `/api/webhooks/whatsapp-bot` URL + verify token into Meta Developers → paste Phone Number ID & Access Token.",
+        tip: "Meta verifies automatically in 2 seconds.",
+      },
+      {
+        title: "Push Hot WhatsApp Buyers to CRM",
+        action: "Open Captured Leads tab → follow up or click 'Push to Sales CRM' for team pipeline tracking.",
+        tip: "Zero lost chats across staff phones!",
+      },
+    ],
+  },
+  "instagram-ai-bot": {
+    productId: "instagram-ai-bot",
+    title: "Instagram DM & Comment AI Setup",
+    durationLabel: "3-min interactive guide",
+    summary:
+      "Turn viral Reel comments ('PRICE', 'LINK', 'DEMO') into instant public replies + persuasive AI Auto-DMs that capture buyer WhatsApp numbers.",
+    proTipHinglish:
+      "Pro Tip: Reel par bolo 'Comment PRICE for details' — AI comment ka reply bhi karega aur turant DM mein jaa kar offer close karega!",
+    steps: [
+      {
+        title: "Add Keyword Triggers (PRICE / LINK / DEMO)",
+        action: "Open /instagram-bot-app → IG Triggers & Webhook tab → create keywords with public comment reply & DM opener.",
+        tip: "Different Reels ke liye alag keywords bana sakte ho.",
+      },
+      {
+        title: "Test Reel Comment → Auto-DM Simulator",
+        action: "Type 'PRICE please' in the live simulator to preview BOTH the public reply and the instant AI DM closer message.",
+        tip: "Verify tone before going live on viral Reels.",
+      },
+      {
+        title: "Connect Instagram Webhook",
+        action: "Copy `/api/webhooks/instagram-bot` URL + verify token into your Meta App Instagram Webhooks.",
+        tip: "Handles 1,000+ comments simultaneously during viral spikes.",
+      },
+      {
+        title: "Add Bio & Story Closer Link",
+        action: "Copy `/bot/live?channel=instagram` and paste in your Instagram Bio or Story link sticker.",
+        tip: "Converts profile visitors 24×7 without DM staff.",
+      },
+      {
+        title: "Sync Warm/Hot IG Leads to Sales CRM",
+        action: "View every captured buyer in Captured Leads tab & push to CRM in 1 click.",
+        tip: "Track exact salary saved vs hiring a DM executive.",
+      },
+    ],
+  },
+  "voice-qr-bot": {
+    productId: "voice-qr-bot",
+    title: "AI Voice & QR Counter Bot Setup",
+    durationLabel: "2-min interactive guide",
+    summary:
+      "Place printable QR standees on counters, posters, visiting cards & expo stalls — walk-ins tap mic, speak Hinglish & hear spoken AI answers.",
+    proTipHinglish:
+      "Pro Tip: Showroom counter aur exhibition stall par QR standee rakh do — customer bol kar rate/offer poochega aur bot khud number le lega!",
+    steps: [
+      {
+        title: "Set Business Offers & Hinglish Welcome",
+        action: "Open /voice-bot-app → Bot Builder → load your industry preset and verify exact prices & offers.",
+        tip: "Keep welcome line crisp so spoken replies sound natural.",
+      },
+      {
+        title: "Test Hinglish Voice Mic + Audio Reply",
+        action: "Open Live Simulator → turn Speaker ON → tap Mic and ask 'Price kya hai?' in Hindi/Hinglish.",
+        tip: "No typing required for non-tech walk-in buyers.",
+      },
+      {
+        title: "Create Location-Tagged QR Codes",
+        action: "Open QR Standee Studio tab → add Reception Counter, Entrance Poster, Visiting Card, or Expo Stall.",
+        tip: "Each QR automatically tags `?mode=voice&loc=...`.",
+      },
+      {
+        title: "Download PNG or Print Standee",
+        action: "Select any location → Download high-res QR PNG or click Print Standee right from browser.",
+        tip: "Zero app install needed for customers scanning with phone camera.",
+      },
+      {
+        title: "Track Walk-In Leads & Push to CRM",
+        action: "Review every scanned lead in Captured Leads tab and push hot buyers to Sales CRM.",
+        tip: "Replaces idle brochure racks with an active 24×7 closer.",
       },
     ],
   },
@@ -634,7 +757,51 @@ export function generateAiAssistantReply(
     };
   }
 
-  // AI Sales Closer Bot (Product #8)
+  // AI Sales Closer Bot Suite (Website / WhatsApp / Instagram / Voice & QR)
+  if (q.includes("instagram") || q.includes("reel") || q.includes("comment") || q.includes("manychat") || q.includes("dm")) {
+    return {
+      answer: isHi
+        ? "Instagram DM & Comment AI aapke viral Reels ko sales machine bana deta hai! Follower 'PRICE' ya 'LINK' comment karta hai → AI public reply + instant Auto-DM bhej kar objection handle karta hai aur WhatsApp number capture kar leta hai!"
+        : "Instagram DM & Comment AI turns viral Reel comments (PRICE, LINK, DEMO) into instant public replies + AI Auto-DMs that handle objections and capture WhatsApp numbers 24×7.",
+      steps: PRODUCT_GUIDES["instagram-ai-bot"].steps.slice(0, 4).map((s) => `${s.title}: ${s.action}`),
+      actions: [
+        { label: isHi ? "Instagram AI Trial Start Karein" : "Start IG AI Bot Trial", href: "/signup?product=instagram-ai-bot" },
+        { label: isHi ? "Instagram AI Bot Dekhein" : "Explore IG AI Bot", href: "/instagram-ai-bot" },
+      ],
+    };
+  }
+
+  if (q.includes("voice bot") || q.includes("counter") || q.includes("standee") || q.includes("stall") || q.includes("bol kar")) {
+    return {
+      answer: isHi
+        ? "AI Voice & QR Counter Bot offline showrooms, clinics, visiting cards aur expo stalls ke liye bana hai! Walk-in customer QR scan karke Hindi/Hinglish mein bol kar sawaal poochta hai aur AI voice + text dono mein jawab de kar booking close karta hai!"
+        : "AI Voice & QR Counter Bot turns counters, posters, visiting cards & expo stalls into 24×7 AI salespeople with multi-location QR standees and Hindi/Hinglish Voice Mic + spoken replies.",
+      steps: PRODUCT_GUIDES["voice-qr-bot"].steps.slice(0, 4).map((s) => `${s.title}: ${s.action}`),
+      actions: [
+        { label: isHi ? "Voice & QR Bot Trial Start Karein" : "Start Voice & QR Trial", href: "/signup?product=voice-qr-bot" },
+        { label: isHi ? "Live Voice QR Demo" : "Try Voice QR Demo", href: "/bot/live?mode=voice&loc=counter" },
+      ],
+    };
+  }
+
+  if (
+    q.includes("whatsapp bot") ||
+    q.includes("whatsapp ai") ||
+    q.includes("click to whatsapp") ||
+    q.includes("auto closer")
+  ) {
+    return {
+      answer: isHi
+        ? "WhatsApp AI Auto-Closer seedha WhatsApp ke andar 24×7 sales close karta hai! Meta Cloud API webhook + Click-to-WhatsApp Ad link builder + Green WhatsApp simulator ready hai — midnight enquiries ab kabhi miss nahi hongi!"
+        : "WhatsApp AI Auto-Closer replies and closes buyers directly inside WhatsApp 24×7 with Meta Cloud API webhook, Click-to-WhatsApp Ad links, and Gemini AI objection handling.",
+      steps: PRODUCT_GUIDES["whatsapp-ai-bot"].steps.slice(0, 4).map((s) => `${s.title}: ${s.action}`),
+      actions: [
+        { label: isHi ? "WhatsApp AI Bot Trial Start Karein" : "Start WA AI Bot Trial", href: "/signup?product=whatsapp-ai-bot" },
+        { label: isHi ? "Explore WA AI Bot" : "Explore WA AI Bot", href: "/whatsapp-ai-bot" },
+      ],
+    };
+  }
+
   if (
     q.includes("sales bot") ||
     q.includes("sell bot") ||
@@ -647,12 +814,12 @@ export function generateAiAssistantReply(
   ) {
     return {
       answer: isHi
-        ? "AI Sales Closer Bot aapka 24×7 AI salesperson hai! Ek sales rep ki ₹25,000–₹35,000/mo salary dene ki jagah yeh bot aapki website, Instagram bio, Ads & WhatsApp link par khud customers ko products samjhata hai, loss/ROI dikhata hai, objections handle karta hai aur hot leads capture karta hai!"
-        : "AI Sales Closer Bot is your 24×7 AI salesperson! Instead of hiring extra reps at ₹25,000–₹35,000/mo, it pitches your products, handles price objections, explains cost-of-inaction, and captures hot buyer leads directly from your website, Instagram bio, Ads, or QR standee.",
+        ? "Humne AI Sales Closer ke 4 dedicated standalone products bana diye hain — har channel ke liye alag! Website Floating Bubble (<script>), WhatsApp Auto-Closer, Instagram Reel/DM AI, aur Voice & QR Counter Bot!"
+        : "We offer 4 dedicated AI Sales Closer products — one for every channel: Website Floating Bubble (<script>), WhatsApp Auto-Closer, Instagram Reel/DM AI, and Voice & QR Counter Bot!",
       steps: PRODUCT_GUIDES["ai-sales-bot"].steps.slice(0, 4).map((s) => `${s.title}: ${s.action}`),
       actions: [
-        { label: isHi ? "AI Sales Bot Trial Start Karein" : "Start AI Sales Bot Trial", href: "/signup?product=ai-sales-bot" },
-        { label: isHi ? "Live Public Bot Dekhein" : "Try Public Bot Demo", href: "/bot/live" },
+        { label: isHi ? "Website AI Bot Trial" : "Website AI Bot Trial", href: "/signup?product=ai-sales-bot" },
+        { label: isHi ? "Live Bot Demo" : "Try Live Bot Demo", href: "/bot/live" },
       ],
     };
   }

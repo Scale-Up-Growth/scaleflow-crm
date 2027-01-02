@@ -67,7 +67,7 @@ export const DEFAULT_BRAND: BrandSettings = {
 };
 
 export interface ProductCategory {
-  id: "sales" | "team" | "hospitality";
+  id: "sales" | "ai_bots" | "team" | "hospitality";
   label: string;
   shortLabel: string;
   tagline: string;
@@ -80,7 +80,14 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
     label: "Sales & Growth",
     shortLabel: "Sales & Growth",
     tagline: "Capture leads, automate WhatsApp & rank on Google.",
-    productIds: ["sales-crm", "whatsapp-automation", "ai-sales-bot", "ai-seo-blog"],
+    productIds: ["sales-crm", "whatsapp-automation", "ai-seo-blog"],
+  },
+  {
+    id: "ai_bots",
+    label: "AI Sales Bots (24×7 Closers)",
+    shortLabel: "AI Sales Bots",
+    tagline: "Dedicated AI salespeople for Website, WhatsApp, Instagram & Voice/QR.",
+    productIds: ["ai-sales-bot", "whatsapp-ai-bot", "instagram-ai-bot", "voice-qr-bot"],
   },
   {
     id: "team",
@@ -229,34 +236,34 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
   {
     id: "ai-sales-bot",
     slug: "ai-sales-bot",
-    name: "AI Sales Closer Bot",
-    shortTitle: "AI Sales Bot",
-    tagline: "Your 24×7 AI salesperson that pitches, handles objections & closes leads.",
+    name: "AI Website Sales Bot",
+    shortTitle: "Website AI Bot",
+    tagline: "1-line floating chat bubble & embed that closes website visitors 24×7.",
     description:
-      "Replace costly extra sales reps with a trained AI Sales Closer Bot on your website, Instagram bio, Ads & WhatsApp link. It explains benefits, shows loss-without-buying ROI, handles price objections, and captures hot buyer leads automatically.",
+      "Replace boring Contact Us forms with a floating AI Website Sales Bot (1-line script tag + inline embed + Hinglish Voice). It pitches offers, highlights loss-without-buying ROI, handles objections, and captures hot buyer leads directly into your CRM.",
     status: "live",
     icon: "bot",
     badgeText: "Live Now",
     features: [
       {
-        title: "24×7 Consultative AI Closer",
-        desc: "Greets every visitor in 1 second, recommends the right product, and pushes smoothly toward booking or WhatsApp closing.",
+        title: "1-Line Floating Chat Bubble (<script>)",
+        desc: "Drop a single script tag on WordPress, Shopify, Wix, or custom sites to launch a sleek Intercom-style bottom-right AI bubble.",
       },
       {
         title: "Loss-Without-Buying & ROI Pitching",
         desc: "Train your bot with exact ₹ losses buyers suffer when they delay — converting 2–3× better than boring FAQ chatbots.",
       },
       {
-        title: "Smart Objection Rebuttal Playbook",
-        desc: "Handles 'Price zyada hai', 'Soch ke batata hoon', and custom industry doubts with Gemini AI + built-in fallback.",
+        title: "Hinglish Voice Talk + Spoken Replies",
+        desc: "Visitors can tap the mic, speak in Hindi/Hinglish/English, and even hear crisp voice answers aloud.",
       },
       {
         title: "6 Ready Indian Industry Presets",
         desc: "Launch in 30 seconds with pre-built Real Estate, Agency, Clinic, Coaching, Hotel & B2B sales scripts.",
       },
       {
-        title: "Shareable Link, Website Embed & QR",
-        desc: "Put your public /bot/live link in Instagram/WhatsApp bio, showroom QR standee, or paste 1-line iframe embed on any site.",
+        title: "Inline Website Embed & Share Link",
+        desc: "Also works as an inline iframe widget or direct public /bot/live sales page for Ads and email campaigns.",
       },
       {
         title: "1-Click Push Hot Leads to Sales CRM",
@@ -264,28 +271,217 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
       },
     ],
     useCases: [
-      "Digital Marketing & SaaS Agencies",
-      "Real Estate Brokers & Projects",
+      "Digital Marketing & SaaS Websites",
+      "Real Estate Project Landing Pages",
       "Clinics, Dental & Aesthetic Centers",
       "Coaching Institutes & Course Sellers",
-      "Hotels, Resorts & Wedding Venues",
+      "Hotels, Resorts & Direct Booking Sites",
       "B2B Manufacturers & Distributors",
     ],
-    seoTitle: "AI Sales Closer Bot India | 24x7 Website & WhatsApp AI Salesperson",
+    seoTitle: "AI Website Sales Bot India | Floating Chat Widget & 24x7 Closer",
     seoDescription:
-      "Stop hiring extra sales reps just to answer FAQs. Launch a 24x7 AI Sales Closer Bot trained on your prices, benefits, loss framing & objections with instant CRM lead sync.",
+      "Add a 24x7 AI Website Sales Bot with a 1-line floating script bubble. Pitches offers, shows ROI/loss framing, supports Hinglish voice chat, and syncs hot leads to CRM.",
     faqs: [
       {
-        q: "Can it work without hiring a separate sales team?",
-        a: "Yes! It answers every inquiry in 1 second 24×7, explains exact ROI, handles common objections, and captures ready-to-buy WhatsApp numbers automatically.",
-      },
-      {
-        q: "Do I need coding to put it on my website or Instagram?",
-        a: "Zero coding. Share your public /bot/live link in Instagram/WhatsApp bio, print the QR standee, or copy-paste a 1-line iframe code onto any website.",
+        q: "Do I need coding to install the floating chat bubble?",
+        a: "Zero coding — just copy-paste one single <script> line into your website header/footer (works on WordPress, Shopify, Wix, Webflow, HTML).",
       },
       {
         q: "Does it talk strictly about my products only?",
         a: "Yes — strict sales guardrails keep the bot 100% focused on selling your offers and politely redirecting off-topic questions back to your products.",
+      },
+      {
+        q: "Can visitors speak instead of typing?",
+        a: "Yes! Hinglish/Hindi/English Voice Mic + optional spoken replies are built right in.",
+      },
+    ],
+  },
+  {
+    id: "whatsapp-ai-bot",
+    slug: "whatsapp-ai-bot",
+    name: "WhatsApp AI Auto-Closer",
+    shortTitle: "WhatsApp AI Bot",
+    tagline: "AI replies directly inside WhatsApp — Click-to-WA Ads & Cloud API ready.",
+    description:
+      "Stop losing midnight WhatsApp enquiries! Connect official Meta WhatsApp Cloud API webhook so your trained AI Sales Closer answers prices, clears objections, pitches offers, and locks bookings automatically inside WhatsApp 24×7.",
+    status: "live",
+    icon: "whatsapp",
+    badgeText: "Live Now",
+    features: [
+      {
+        title: "Meta WhatsApp Cloud API Webhook",
+        desc: "Ready-to-connect /api/webhooks/whatsapp-bot endpoint with built-in verify token & real Graph API reply sending.",
+      },
+      {
+        title: "Click-to-WhatsApp Ad Link Builder",
+        desc: "Generate pre-filled Facebook/Instagram Click-to-WhatsApp ad links that launch buyers right into your AI closer flow.",
+      },
+      {
+        title: "Green WhatsApp AI Simulator",
+        desc: "Test price objections, midnight enquiries & offer pitches live before connecting your Meta Business number.",
+      },
+      {
+        title: "Catalog & Loss-Framing Replies",
+        desc: "Quotes exact ₹ pricing, key benefits, and cost-of-delaying inside crisp, mobile-friendly WhatsApp messages.",
+      },
+      {
+        title: "Safe Sandbox + Live Mode Switch",
+        desc: "Start testing immediately with ₹0 setup, then paste Phone Number ID & Access Token whenever Meta API is ready.",
+      },
+      {
+        title: "Direct Lead Capture & CRM Sync",
+        desc: "Tracks conversations, objections handled, and pushes warm/hot WhatsApp buyers to Sales CRM in 1 click.",
+      },
+    ],
+    useCases: [
+      "Click-to-WhatsApp Facebook & Instagram Ads",
+      "Real Estate Site Visit Booking on WhatsApp",
+      "Clinic & Salon Appointment Confirmation",
+      "B2B Wholesale Rate & MOQ Enquiries",
+      "Hotel Direct Room Rate Negotiations",
+      "24×7 After-Hours Customer Support",
+    ],
+    seoTitle: "WhatsApp AI Sales Bot & Auto-Closer India | Meta Cloud API",
+    seoDescription:
+      "Automate WhatsApp sales closing 24x7 with Meta Cloud API webhook, Click-to-WhatsApp Ad link builder, Gemini AI objection handling, and instant CRM lead sync.",
+    faqs: [
+      {
+        q: "Can I test it before getting Meta API approval?",
+        a: "Yes! Our green WhatsApp simulator & sandbox webhook let you test every reply immediately before pasting live Meta credentials.",
+      },
+      {
+        q: "Are Meta conversation charges included?",
+        a: "No — official Meta WhatsApp charges are billed directly by Meta at actuals with zero hidden markup.",
+      },
+      {
+        q: "Does it handle 'price zyada hai' objections automatically?",
+        a: "Yes! It uses your trained ROI/loss playbook and Gemini AI to reply persuasively inside WhatsApp.",
+      },
+    ],
+  },
+  {
+    id: "instagram-ai-bot",
+    slug: "instagram-ai-bot",
+    name: "Instagram DM & Comment AI",
+    shortTitle: "Instagram AI Bot",
+    tagline: "Turn Reel 'PRICE' comments into instant Auto-DMs & closed sales.",
+    description:
+      "Stop manually replying 'Check DM' under viral Reels! Set keyword triggers (PRICE, LINK, DEMO, INFO) so our AI posts a public reply, slides into DMs automatically, handles doubts, and captures hot buyer WhatsApp numbers — ManyChat style, built for India.",
+    status: "live",
+    icon: "instagram",
+    badgeText: "Live Now",
+    features: [
+      {
+        title: "Reel Comment Keyword-to-DM Triggers",
+        desc: "Add unlimited keywords like PRICE, LINK, DEMO, OFFER with custom public replies + instant DM opening pitches.",
+      },
+      {
+        title: "Interactive Reel Comment Simulator",
+        desc: "Preview exactly how a follower commenting 'PRICE please' triggers BOTH a public comment reply and a persuasive AI DM.",
+      },
+      {
+        title: "Instagram Meta Webhook Ready",
+        desc: "Plug-and-play /api/webhooks/instagram-bot endpoint with verify token supporting comment & DM events.",
+      },
+      {
+        title: "Bio & Story Closer Link",
+        desc: "Dedicated /bot/live?channel=instagram link optimized for Instagram Bio, Stories & Highlight buttons.",
+      },
+      {
+        title: "24×7 AI DM Objection Handler",
+        desc: "Continues the DM conversation naturally — sharing offers, loss framing, and asking for WhatsApp confirmation.",
+      },
+      {
+        title: "Zero Extra Team Salary",
+        desc: "Never miss a viral Reel surge at 11 PM — handles 1,000+ comments & DMs simultaneously without hiring DM staff.",
+      },
+    ],
+    useCases: [
+      "Instagram Reels Influencers & Coaches",
+      "D2C Fashion, Beauty & Jewellery Brands",
+      "Digital Agencies & Course Creators",
+      "Cafes, Salons & Aesthetic Clinics",
+      "Real Estate Reel Tour Inquiries",
+      "Event & Party Ticket Sellers",
+    ],
+    seoTitle: "Instagram DM & Reel Comment Auto-Reply AI Bot India",
+    seoDescription:
+      "Convert viral Instagram Reel comments like 'PRICE' into instant AI Auto-DMs, handle buyer objections 24x7, and capture WhatsApp numbers automatically.",
+    faqs: [
+      {
+        q: "Is this like ManyChat for Indian businesses?",
+        a: "Yes — simpler, Hinglish-first, with built-in AI sales closing, objection handling, and direct Sales CRM sync included.",
+      },
+      {
+        q: "Can I set different keywords for different Reels?",
+        a: "Yes! Create custom triggers like PRICE, LINK, DEMO, OFFER, or BOOK with tailored comment & DM scripts.",
+      },
+      {
+        q: "Can followers go directly from Instagram Bio to chat?",
+        a: "Yes — use your mobile-first /bot/live?channel=instagram link inside Bio and Story stickers.",
+      },
+    ],
+  },
+  {
+    id: "voice-qr-bot",
+    slug: "voice-qr-bot",
+    name: "AI Voice & QR Counter Bot",
+    shortTitle: "Voice & QR Bot",
+    tagline: "Offline QR standees & Hinglish Voice AI for counters, cards & stalls.",
+    description:
+      "Let walk-in customers scan a QR standee on your showroom counter, clinic desk, visiting card, or exhibition stall — tap the mic, speak in Hindi/Hinglish/English, hear spoken AI answers, and drop their number instantly.",
+    status: "live",
+    icon: "voice",
+    badgeText: "Live Now",
+    features: [
+      {
+        title: "Multi-Location QR Standee Studio",
+        desc: "Generate & download separate PNG QR codes for Reception Counter, Entrance Poster, Visiting Card, and Exhibition Stall.",
+      },
+      {
+        title: "Hindi & Hinglish Voice Mic Input",
+        desc: "Walk-in buyers don't need to type — tap mic and ask rates, offers, or availability naturally by voice.",
+      },
+      {
+        title: "Spoken Audio AI Replies",
+        desc: "Optional speaker mode reads AI answers aloud so non-tech customers understand offers effortlessly.",
+      },
+      {
+        title: "1-Click Print-Ready Standee",
+        desc: "Branded counter standee card with business name, offer hook & high-res scannable QR ready to print & frame.",
+      },
+      {
+        title: "Location-Tagged Lead Tracking",
+        desc: "Know whether a hot lead scanned your Counter, Poster, Pamphlet, or Expo Stall QR code.",
+      },
+      {
+        title: "Works on Every Phone (Zero App Install)",
+        desc: "Opens instantly in Chrome/Safari with mobile-first voice controls and direct WhatsApp Close button.",
+      },
+    ],
+    useCases: [
+      "Showrooms & Retail Store Counters",
+      "Exhibition Stalls & Trade Shows",
+      "Clinics, Dental & Diagnostic Receptions",
+      "Hotel Lobbies & Travel Desks",
+      "Smart Visiting Cards & Flyers",
+      "Real Estate Experience Centers",
+    ],
+    seoTitle: "AI Voice & QR Counter Sales Bot India | Hinglish Voice AI Standee",
+    seoDescription:
+      "Turn offline showroom counters, pamphlets, visiting cards, and expo stalls into 24x7 AI salespeople with multi-location QR standees and Hinglish Voice AI.",
+    faqs: [
+      {
+        q: "Do walk-in customers need to install any app?",
+        a: "No! Scanning with any phone camera opens the voice-first AI bot right in the browser in 1 second.",
+      },
+      {
+        q: "Does it understand Hindi and Hinglish speech?",
+        a: "Yes — powered by Indian English/Hindi speech recognition (`en-IN`) so buyers speak naturally.",
+      },
+      {
+        q: "Can I create separate QRs for different locations?",
+        a: "Yes! Generate custom QR codes for Reception, Poster, Visiting Card, Stall, or any branch in one click.",
       },
     ],
   },
@@ -789,6 +985,167 @@ export const DEFAULT_PLANS: PricingPlan[] = [
       "Up to 10 industry bots / client workspaces",
       "Custom domain & white-label embed options",
       "Dedicated prompt & objection script audit",
+    ],
+  },
+
+  // --- WHATSAPP AI AUTO-CLOSER ---
+  {
+    id: "wabot-starter",
+    productId: "whatsapp-ai-bot",
+    name: "Starter",
+    badge: "Single WhatsApp Number",
+    monthlyPrice: 0,
+    annualPrice: 14999,
+    annualOnly: true,
+    tagline: "24×7 WhatsApp AI closer + Click-to-WA Ad link generator.",
+    highlighted: false,
+    features: [
+      "1 connected WhatsApp AI closer flow",
+      "Meta Cloud API webhook ready",
+      "Green WhatsApp simulator & sandbox",
+      "Click-to-WhatsApp Ad link builder",
+      "Hinglish + English objection handling",
+    ],
+  },
+  {
+    id: "wabot-growth",
+    productId: "whatsapp-ai-bot",
+    name: "Growth AI",
+    badge: "Most Popular",
+    monthlyPrice: 2499,
+    annualPrice: 24999,
+    annualOnly: false,
+    tagline: "Full Gemini AI closing inside WhatsApp + CRM lead sync.",
+    highlighted: true,
+    features: [
+      "Everything in Starter (Unlimited users)",
+      "Google Gemini AI live replies inside WhatsApp",
+      "Catalog pricing & loss-without-buying pitches",
+      "1-click push hot leads to Sales CRM",
+      "Priority webhook setup guide",
+    ],
+  },
+  {
+    id: "wabot-scale",
+    productId: "whatsapp-ai-bot",
+    name: "Scale",
+    badge: "Multi-Brand & Agencies",
+    monthlyPrice: 4499,
+    annualPrice: 44999,
+    annualOnly: false,
+    tagline: "Multi-number WhatsApp AI closer bots for teams & agencies.",
+    highlighted: false,
+    features: [
+      "Everything in Growth AI",
+      "Up to 5 WhatsApp Business numbers",
+      "Custom Meta template & funnel review",
+      "Dedicated account support",
+    ],
+  },
+
+  // --- INSTAGRAM DM & COMMENT AI ---
+  {
+    id: "igbot-starter",
+    productId: "instagram-ai-bot",
+    name: "Starter",
+    badge: "Creators & Small Brands",
+    monthlyPrice: 0,
+    annualPrice: 14999,
+    annualOnly: true,
+    tagline: "Turn Reel keyword comments into instant Auto-DMs.",
+    highlighted: false,
+    features: [
+      "Unlimited Reel comment keyword triggers",
+      "Custom public reply + instant DM opener",
+      "Interactive Reel comment simulator",
+      "Bio & Story AI closer link included",
+    ],
+  },
+  {
+    id: "igbot-growth",
+    productId: "instagram-ai-bot",
+    name: "Growth AI",
+    badge: "Most Popular",
+    monthlyPrice: 2499,
+    annualPrice: 24999,
+    annualOnly: false,
+    tagline: "Full AI DM objection handling + hot lead capture + CRM sync.",
+    highlighted: true,
+    features: [
+      "Everything in Starter (Unlimited users)",
+      "Meta Instagram webhook ready",
+      "Google Gemini AI DM closing conversations",
+      "1-click push Instagram leads to Sales CRM",
+      "ROI & sales rep salary saved tracker",
+    ],
+  },
+  {
+    id: "igbot-scale",
+    productId: "instagram-ai-bot",
+    name: "Scale",
+    badge: "Agencies & Multi-Page",
+    monthlyPrice: 4499,
+    annualPrice: 44999,
+    annualOnly: false,
+    tagline: "Automate multiple Instagram pages & client Reel funnels.",
+    highlighted: false,
+    features: [
+      "Everything in Growth AI",
+      "Up to 10 Instagram creator/brand handles",
+      "Priority webhook & trigger audit",
+    ],
+  },
+
+  // --- AI VOICE & QR COUNTER BOT ---
+  {
+    id: "vqbot-starter",
+    productId: "voice-qr-bot",
+    name: "Starter",
+    badge: "Single Showroom / Desk",
+    monthlyPrice: 0,
+    annualPrice: 14999,
+    annualOnly: true,
+    tagline: "Voice-first AI standee for your counter, desk, or clinic.",
+    highlighted: false,
+    features: [
+      "Hinglish/Hindi/English Voice Mic input",
+      "Spoken AI audio replies toggle",
+      "Up to 5 location-tagged QR standees",
+      "High-res PNG download & print card",
+    ],
+  },
+  {
+    id: "vqbot-growth",
+    productId: "voice-qr-bot",
+    name: "Growth AI",
+    badge: "Most Popular",
+    monthlyPrice: 2499,
+    annualPrice: 24999,
+    annualOnly: false,
+    tagline: "Unlimited QR locations + Gemini AI voice closing + CRM sync.",
+    highlighted: true,
+    features: [
+      "Everything in Starter (Unlimited users)",
+      "Unlimited Counter / Poster / Card / Stall QRs",
+      "Google Gemini AI live spoken & text answers",
+      "Location-tagged lead capture + CRM push",
+      "Direct WhatsApp close button",
+    ],
+  },
+  {
+    id: "vqbot-scale",
+    productId: "voice-qr-bot",
+    name: "Scale",
+    badge: "Multi-Branch & Expos",
+    monthlyPrice: 4499,
+    annualPrice: 44999,
+    annualOnly: false,
+    tagline: "Manage QR voice bots across branches, hotels, or trade shows.",
+    highlighted: false,
+    features: [
+      "Everything in Growth AI",
+      "Multi-branch QR analytics & custom branding",
+      "Priority exhibition launch support",
     ],
   },
 

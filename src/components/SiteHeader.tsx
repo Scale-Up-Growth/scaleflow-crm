@@ -63,9 +63,9 @@ export function SiteHeader() {
               </button>
 
               {menuOpen && (
-                <div className="absolute left-1/2 top-full w-[780px] -translate-x-1/2 pt-2">
+                <div className="absolute left-1/2 top-full w-[940px] -translate-x-1/2 pt-2">
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl shadow-slate-900/10">
-                    <div className="grid grid-cols-3 gap-5">
+                    <div className="grid grid-cols-4 gap-4">
                       {PRODUCT_CATEGORIES.map((cat) => {
                         const catProducts = visibleProducts.filter((p) =>
                           cat.productIds.includes(p.id)

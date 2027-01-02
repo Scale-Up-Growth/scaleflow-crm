@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CrmWorkspace } from "@/components/crm/CrmWorkspace";
+import { ProductAccessGuard } from "@/components/ProductAccessGuard";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function AppPage() {
-  return <CrmWorkspace />;
+  return (
+    <ProductAccessGuard productId="sales-crm" aliasProductIds={["whatsapp-automation"]}>
+      <CrmWorkspace />
+    </ProductAccessGuard>
+  );
 }

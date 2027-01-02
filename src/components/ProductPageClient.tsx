@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import { useAppStore } from "@/lib/store";
+import { getProductRoute } from "@/lib/product-guides";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -11,7 +12,7 @@ import { ProductIcon } from "./ProductIcon";
 import { WaitlistModal } from "./WaitlistModal";
 
 export function ProductPageClient({ productId }: { productId: string }) {
-  const { state } = useAppStore();
+  const { state, auth } = useAppStore();
   const product = state.products.find((p) => p.id === productId) || state.products[0];
   const isLive = product.status === "live";
   const productPlans = state.plans.filter((pl) => (pl.productId || "sales-crm") === product.id);
@@ -32,7 +33,7 @@ export function ProductPageClient({ productId }: { productId: string }) {
               }`}
             />
             {isLive
-              ? "Live Now · Try Without Sales Call"
+              ? "Live Now · 7-Day Free Trial (No Credit Card)"
               : product.status === "early_access"
               ? "Early Access · Founder Pricing Open"
               : "Coming Soon · Join Priority Waitlist"}
@@ -54,22 +55,11 @@ export function ProductPageClient({ productId }: { productId: string }) {
             {isLive ? (
               <>
                 <Link
-                  href={
-                    product.id === "qr-checkin"
-                      ? "/qr-app"
-                      : product.id === "attendance"
-                      ? "/attendance-app"
-                      : product.id === "hrm"
-                      ? "/hrm-app"
-                      : product.id === "restaurant-software"
-                      ? "/restaurant-app"
-                      : product.id === "hotel-management"
-                      ? "/hotel-app"
-                      : "/app"
-                  }
+                  href={auth.user ? getProductRoute(product.id) : `/signup?product=${product.id}`}
                   className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition"
                 >
-                  Open Live Workspace <ArrowUpRight className="h-4 w-4" />
+                  {auth.user ? "Open Workspace" : "Start 7-Day Free Trial (No Card)"}{" "}
+                  <ArrowUpRight className="h-4 w-4" />
                 </Link>
                 <button
                   onClick={() => setModalOpen(true)}
@@ -87,10 +77,10 @@ export function ProductPageClient({ productId }: { productId: string }) {
                   Join Early Access Waitlist <ArrowRight className="h-4 w-4" />
                 </button>
                 <Link
-                  href="/app"
+                  href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
                   className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-7 py-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  Explore Live Sales CRM
+                  Try Live Sales CRM
                 </Link>
               </>
             )}

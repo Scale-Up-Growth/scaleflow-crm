@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HrmWorkspace } from "@/components/hrm/HrmWorkspace";
+import { ProductAccessGuard } from "@/components/ProductAccessGuard";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function HrmAppPage() {
-  return <HrmWorkspace />;
+  return (
+    <ProductAccessGuard productId="hrm">
+      <HrmWorkspace />
+    </ProductAccessGuard>
+  );
 }

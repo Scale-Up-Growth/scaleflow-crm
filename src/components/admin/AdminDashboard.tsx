@@ -635,27 +635,46 @@ export function AdminDashboard() {
 
             <div className="mt-6 divide-y divide-slate-100">
               {state.products.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-slate-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">/{p.slug} — {p.tagline}</p>
+                <div key={p.id} className="space-y-2.5 py-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">{p.name}</p>
+                      <p className="text-xs text-slate-500">/{p.slug} — {p.tagline}</p>
+                    </div>
+                    <select
+                      value={p.status}
+                      onChange={(e) => {
+                        updateProductStatus(p.id, e.target.value as ProductStatus);
+                        showToast(`${p.shortTitle} updated to ${e.target.value}!`);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+                    >
+                      <option value="live">🟢 Live Now</option>
+                      <option value="early_access">🟡 Early Access (Waitlist)</option>
+                      <option value="coming_soon">⚪ Coming Soon</option>
+                      <option value="hidden">🚫 Hidden from Site</option>
+                    </select>
                   </div>
-                  <select
-                    value={p.status}
-                    onChange={(e) => {
-                      updateProductStatus(p.id, e.target.value as ProductStatus);
-                      showToast(`${p.shortTitle} updated to ${e.target.value}!`);
-                    }}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
-                  >
-                    <option value="live">🟢 Live Now</option>
-                    <option value="early_access">🟡 Early Access (Waitlist)</option>
-                    <option value="coming_soon">⚪ Coming Soon</option>
-                    <option value="hidden">🚫 Hidden from Site</option>
-                  </select>
+                  {p.status === "live" && (
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <label className="shrink-0 text-[11px] font-semibold text-slate-500">
+                        Setup Video URL (YouTube / Loom / MP4):
+                      </label>
+                      <input
+                        value={state.brand.tutorialVideos?.[p.id] || ""}
+                        onChange={(e) =>
+                          updateBrand({
+                            tutorialVideos: {
+                              ...(state.brand.tutorialVideos || {}),
+                              [p.id]: e.target.value,
+                            },
+                          })
+                        }
+                        placeholder="https://youtube.com/watch?v=... or https://loom.com/share/..."
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-indigo-500 focus:bg-white"
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -998,8 +1017,13 @@ export function AdminDashboard() {
                         <td className="px-4 py-3">
                           <p className="font-bold text-slate-900">{c.businessName}</p>
                           <p className="text-[10px] text-slate-500">
-                            {c.ownerName} · {c.city} · {c.usersCount} staff
+                            {c.ownerName} · {c.city || "India"} · {c.usersCount} staff
                           </p>
+                          {(c.email || c.phone) && (
+                            <p className="text-[10px] font-medium text-indigo-600">
+                              {c.email}{c.email && c.phone ? " · " : ""}{c.phone}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-1">
@@ -1076,15 +1100,27 @@ export function AdminDashboard() {
                             <button
                               onClick={() => {
                                 const next = new Date(
-                                  new Date(c.expiresAt).getTime() + 7 * 86400000
+                                  Math.max(Date.now(), new Date(c.expiresAt).getTime()) + 7 * 86400000
                                 ).toISOString();
                                 updateCustomer(c.id, { expiresAt: next });
                                 showToast(`Extended ${c.businessName} by +7 days!`);
                               }}
                               className="rounded-md border border-slate-200 px-2 py-1 font-semibold hover:bg-slate-50"
                             >
-                              +7d
+                              +7d Trial
                             </button>
+                            {c.status !== "Active" && (
+                              <button
+                                onClick={() => {
+                                  const next = new Date(Date.now() + 365 * 86400000).toISOString();
+                                  updateCustomer(c.id, { status: "Active", expiresAt: next });
+                                  showToast(`Activated ${c.businessName} (Paid · 1 Yr)!`);
+                                }}
+                                className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 font-semibold text-emerald-700"
+                              >
+                                Activate Paid
+                              </button>
+                            )}
                             <button
                               onClick={() => {
                                 updateCustomer(c.id, {

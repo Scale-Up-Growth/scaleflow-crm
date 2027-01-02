@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RestaurantWorkspace } from "@/components/restaurant/RestaurantWorkspace";
+import { ProductAccessGuard } from "@/components/ProductAccessGuard";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function RestaurantAppPage() {
-  return <RestaurantWorkspace />;
+  return (
+    <ProductAccessGuard productId="restaurant-software">
+      <RestaurantWorkspace />
+    </ProductAccessGuard>
+  );
 }

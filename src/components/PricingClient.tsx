@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, CreditCard, FileText, Sparkles, Tag } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { PRODUCT_CATEGORIES } from "@/lib/defaults";
+import { getProductRoute } from "@/lib/product-guides";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -12,7 +13,7 @@ import { WaitlistModal } from "./WaitlistModal";
 import { ProductIcon } from "./ProductIcon";
 
 export function PricingClient() {
-  const { state } = useAppStore();
+  const { state, auth } = useAppStore();
   const visibleProducts = state.products.filter((p) => p.status !== "hidden");
   const [selectedProductId, setSelectedProductId] = useState(
     visibleProducts[0]?.id || "sales-crm"
@@ -335,21 +336,13 @@ export function PricingClient() {
                   {activeProduct?.status === "live" && (
                     <Link
                       href={
-                        activeProduct.id === "qr-checkin"
-                          ? "/qr-app"
-                          : activeProduct.id === "attendance"
-                          ? "/attendance-app"
-                          : activeProduct.id === "hrm"
-                          ? "/hrm-app"
-                          : activeProduct.id === "restaurant-software"
-                          ? "/restaurant-app"
-                          : activeProduct.id === "hotel-management"
-                          ? "/hotel-app"
-                          : "/app"
+                        auth.user
+                          ? getProductRoute(activeProduct.id)
+                          : `/signup?product=${activeProduct.id}`
                       }
                       className="block w-full rounded-xl border border-slate-200 px-5 py-2.5 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      Test Live App First →
+                      {auth.user ? "Open Workspace →" : "Start 7-Day Free Trial (No Card) →"}
                     </Link>
                   )}
                 </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { HotelWorkspace } from "@/components/hotel/HotelWorkspace";
+import { ProductAccessGuard } from "@/components/ProductAccessGuard";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function HotelAppPage() {
-  return <HotelWorkspace />;
+  return (
+    <ProductAccessGuard productId="hotel-management">
+      <HotelWorkspace />
+    </ProductAccessGuard>
+  );
 }

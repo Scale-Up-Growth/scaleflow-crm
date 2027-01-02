@@ -4,12 +4,14 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { User } from "@supabase/supabase-js";
 import { ACCENT_THEMES, DEFAULT_APP_STATE, DEFAULT_META_ADS_CONFIG, getPresetLeads } from "./defaults";
 import { normalizePhone } from "./helpers";
+import { LIVE_PRODUCT_IDS } from "./product-guides";
 import { getSupabaseClient, isSupabaseConfigured, OWNER_EMAIL } from "./supabase";
 import type {
   AppState,
   BlogPost,
   BrandSettings,
   Coupon,
+  CustomerAccess,
   CustomerAccount,
   InboundEnquiry,
   IndustryPreset,
@@ -36,6 +38,7 @@ export interface AuthState {
   isOwner: boolean;
   workspaceId: string | null;
   cloudStatus: CloudStatus;
+  customerAccess: CustomerAccess | null;
 }
 
 interface AddLeadResult {
@@ -50,6 +53,10 @@ interface SignUpParams {
   name: string;
   businessName: string;
   phone: string;
+  city?: string;
+  businessType?: string;
+  teamSize?: string;
+  selectedProducts?: string[];
 }
 
 interface AuthActionResult {
@@ -66,6 +73,8 @@ interface AppStoreContextValue {
   signUp: (params: SignUpParams) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
   refreshCloud: () => Promise<void>;
+  unlockTrialProduct: (productId: string) => Promise<{ ok: boolean; error?: string }>;
+  requestProductUpgrade: (productId: string, note?: string) => void;
   updateBrand: (patch: Partial<BrandSettings>) => void;
   updateProductStatus: (productId: string, status: ProductStatus) => void;
   updatePlan: (planId: string, patch: Partial<PricingPlan>) => void;
@@ -261,6 +270,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     isOwner: false,
     workspaceId: null,
     cloudStatus: isSupabaseConfigured() ? "connecting" : "demo_only",
+    customerAccess: null,
   });
 
   // Hydrate initial local fallback state
@@ -333,6 +343,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         isOwner: false,
         workspaceId: null,
         cloudStatus: "demo_only",
+        customerAccess: null,
       });
       return;
     }
@@ -354,6 +365,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         isOwner,
         workspaceId: null,
         cloudStatus: "setup_needed",
+        customerAccess: null,
       });
       return;
     }
@@ -401,6 +413,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           isOwner,
           workspaceId: null,
           cloudStatus: "setup_needed",
+          customerAccess: null,
         });
         return;
       }
@@ -528,12 +541,119 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    let customerAccess: CustomerAccess | null = null;
+    if (currentUser) {
+      const meta = (currentUser.user_metadata || {}) as Record<string, unknown>;
+      const metaProducts = Array.isArray(meta.selected_products)
+        ? (meta.selected_products as string[]).filter(Boolean)
+        : ["sales-crm"];
+      const trialStartIso = String(
+        meta.trial_started_at || currentUser.created_at || new Date().toISOString()
+      );
+      const defaultExpiryIso = new Date(
+        new Date(trialStartIso).getTime() + 7 * 86400000
+      ).toISOString();
+
+      if (isOwner) {
+        customerAccess = {
+          status: "Active",
+          productIds: [...LIVE_PRODUCT_IDS],
+          planId: "scale",
+          expiresAt: new Date(Date.now() + 3650 * 86400000).toISOString(),
+          daysLeft: 3650,
+          businessName: String(meta.business_name || "Owner Master Workspace"),
+          ownerName: String(meta.full_name || "Platform Owner"),
+          phone: String(meta.phone || ""),
+          city: String(meta.city || "India"),
+          businessType: String(meta.business_type || "SaaS Platform Owner"),
+          teamSize: String(meta.team_size || "All Access"),
+          source: "owner",
+        };
+      } else {
+        let custRow: Record<string, unknown> | null = null;
+        try {
+          const { data: row } = await sb
+            .from("saas_customers")
+            .select("*")
+            .ilike("email", email)
+            .maybeSingle();
+          if (row) custRow = row as Record<string, unknown>;
+        } catch {
+          custRow = null;
+        }
+
+        if (custRow) {
+          const expIso = String(custRow.expires_at || defaultExpiryIso);
+          const msLeft = new Date(expIso).getTime() - Date.now();
+          const daysLeft = Math.max(0, Math.ceil(msLeft / 86400000));
+          const rawStatus = String(custRow.status || "Trial") as CustomerAccount["status"];
+          const resolvedStatus: CustomerAccess["status"] =
+            rawStatus === "Trial" && msLeft < 0 ? "Expired" : rawStatus;
+          const rowProducts = Array.isArray(custRow.product_ids) && custRow.product_ids.length > 0
+            ? (custRow.product_ids as string[])
+            : metaProducts;
+
+          customerAccess = {
+            status: resolvedStatus,
+            productIds: rowProducts,
+            planId: String(custRow.plan_id || "growth"),
+            expiresAt: expIso,
+            daysLeft,
+            businessName: String(custRow.business_name || meta.business_name || "My Business"),
+            ownerName: String(custRow.owner_name || meta.full_name || "Business Owner"),
+            phone: String(custRow.phone || meta.phone || ""),
+            city: String(custRow.city || meta.city || ""),
+            businessType: String(meta.business_type || ""),
+            teamSize: String(meta.team_size || ""),
+            source: "cloud",
+          };
+        } else {
+          // Ensure confirmed users auto-register in Owner Admin Customers list on first login
+          const rpcV2 = await sb.rpc("register_trial_customer_v2", {
+            p_owner_name: String(meta.full_name || "New User"),
+            p_business_name: String(meta.business_name || "My Business"),
+            p_email: email,
+            p_phone: String(meta.phone || ""),
+            p_city: String(meta.city || ""),
+            p_product_ids: metaProducts,
+            p_users_count: Number.parseInt(String(meta.team_size || "1"), 10) || 1,
+          });
+          if (rpcV2.error) {
+            await sb.rpc("register_trial_customer", {
+              p_owner_name: String(meta.full_name || "New User"),
+              p_business_name: String(meta.business_name || "My Business"),
+              p_email: email,
+              p_phone: String(meta.phone || ""),
+            });
+          }
+
+          const msLeft = new Date(defaultExpiryIso).getTime() - Date.now();
+          const daysLeft = Math.max(0, Math.ceil(msLeft / 86400000));
+          customerAccess = {
+            status: msLeft < 0 ? "Expired" : "Trial",
+            productIds: metaProducts,
+            planId: "growth",
+            expiresAt: defaultExpiryIso,
+            daysLeft,
+            businessName: String(meta.business_name || "My Business"),
+            ownerName: String(meta.full_name || "Business Owner"),
+            phone: String(meta.phone || ""),
+            city: String(meta.city || ""),
+            businessType: String(meta.business_type || ""),
+            teamSize: String(meta.team_size || ""),
+            source: "metadata",
+          };
+        }
+      }
+    }
+
     setAuth({
       user: currentUser,
       loading: false,
       isOwner,
       workspaceId,
       cloudStatus: "connected",
+      customerAccess,
     });
   }, []);
 
@@ -591,31 +711,145 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   const signUp = useCallback(async (params: SignUpParams): Promise<AuthActionResult> => {
     const sb = getSupabaseClient();
     if (!sb) return { ok: false, error: "Supabase not configured." };
+    const cleanEmail = params.email.trim().toLowerCase();
+    const cleanName = params.name.trim();
+    const cleanBiz = params.businessName.trim();
+    const cleanPhone = params.phone.trim();
+    const cleanCity = (params.city || "").trim();
+    const cleanType = (params.businessType || "").trim();
+    const cleanTeam = (params.teamSize || "").trim();
+    const selectedProducts =
+      params.selectedProducts && params.selectedProducts.length > 0
+        ? params.selectedProducts
+        : ["sales-crm"];
+    const trialStartedAt = new Date().toISOString();
+
     const { data, error } = await sb.auth.signUp({
-      email: params.email.trim(),
+      email: cleanEmail,
       password: params.password,
       options: {
         data: {
-          full_name: params.name.trim(),
-          business_name: params.businessName.trim(),
-          phone: params.phone.trim(),
+          full_name: cleanName,
+          business_name: cleanBiz,
+          phone: cleanPhone,
+          city: cleanCity,
+          business_type: cleanType,
+          team_size: cleanTeam,
+          selected_products: selectedProducts,
+          trial_started_at: trialStartedAt,
         },
       },
     });
     if (error) return { ok: false, error: error.message };
 
+    // Always capture rich trial lead inside Owner Admin inbound_enquiries (works even if email confirmation is ON)
+    const enquiryRow = {
+      id: makeId("enq"),
+      type: "Demo",
+      product: selectedProducts.join(", "),
+      name: cleanName,
+      business_name: cleanBiz,
+      phone: cleanPhone,
+      email: cleanEmail,
+      city: cleanCity,
+      message: `7-Day Free Trial Signup | Industry: ${cleanType || "Not set"} | Team: ${cleanTeam || "Not set"} | Products: ${selectedProducts.join(", ")}`,
+      status: "New",
+      created_at: trialStartedAt,
+    };
+    void sb.from("inbound_enquiries").insert(enquiryRow);
+
     // If session is active immediately (confirm email disabled), register in owner customers list
     if (data.session) {
-      await sb.rpc("register_trial_customer", {
-        p_owner_name: params.name.trim(),
-        p_business_name: params.businessName.trim(),
-        p_email: params.email.trim(),
-        p_phone: params.phone.trim(),
+      const rpcV2 = await sb.rpc("register_trial_customer_v2", {
+        p_owner_name: cleanName,
+        p_business_name: cleanBiz,
+        p_email: cleanEmail,
+        p_phone: cleanPhone,
+        p_city: cleanCity,
+        p_product_ids: selectedProducts,
+        p_users_count: Number.parseInt(cleanTeam || "1", 10) || 1,
       });
+      if (rpcV2.error) {
+        await sb.rpc("register_trial_customer", {
+          p_owner_name: cleanName,
+          p_business_name: cleanBiz,
+          p_email: cleanEmail,
+          p_phone: cleanPhone,
+        });
+      }
       return { ok: true, needsEmailConfirm: false };
     }
     return { ok: true, needsEmailConfirm: true };
   }, []);
+
+  const unlockTrialProduct = useCallback(
+    async (productId: string): Promise<{ ok: boolean; error?: string }> => {
+      const sb = getSupabaseClient();
+      if (!auth.user || !auth.customerAccess) {
+        return { ok: false, error: "Please sign in first." };
+      }
+      if (!auth.isOwner && auth.customerAccess.status !== "Trial") {
+        return { ok: false, error: "Upgrade required to unlock additional products." };
+      }
+      const nextIds = Array.from(new Set([...auth.customerAccess.productIds, productId]));
+      setAuth((prev) =>
+        prev.customerAccess
+          ? {
+              ...prev,
+              customerAccess: { ...prev.customerAccess, productIds: nextIds },
+            }
+          : prev
+      );
+      if (sb) {
+        void sb.auth.updateUser({ data: { selected_products: nextIds } });
+        void sb.rpc("unlock_trial_product", { p_product_id: productId });
+      }
+      return { ok: true };
+    },
+    [auth.user, auth.customerAccess, auth.isOwner]
+  );
+
+  const requestProductUpgrade = useCallback(
+    (productId: string, note?: string) => {
+      const prod = state.products.find((p) => p.id === productId);
+      const created: InboundEnquiry = {
+        id: makeId("enq"),
+        type: "Demo",
+        product: prod?.name || productId,
+        name: auth.customerAccess?.ownerName || auth.user?.email || "Customer",
+        businessName: auth.customerAccess?.businessName || "",
+        phone: auth.customerAccess?.phone || "",
+        email: auth.user?.email || "",
+        city: auth.customerAccess?.city || "",
+        message:
+          note ||
+          `Upgrade / Unlock request from Customer Dashboard for ${prod?.name || productId}.`,
+        status: "New",
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        enquiries: [created, ...prev.enquiries],
+      }));
+      const sb = getSupabaseClient();
+      if (sb) {
+        void sb.from("inbound_enquiries").insert({
+          id: created.id,
+          type: created.type,
+          product: created.product,
+          name: created.name,
+          business_name: created.businessName,
+          phone: created.phone,
+          email: created.email,
+          city: created.city,
+          message: created.message,
+          status: created.status,
+          created_at: created.createdAt,
+        });
+      }
+    },
+    [state.products, auth.customerAccess, auth.user]
+  );
 
   const signOut = useCallback(async () => {
     const sb = getSupabaseClient();
@@ -1449,6 +1683,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         signUp,
         signOut,
         refreshCloud,
+        unlockTrialProduct,
+        requestProductUpgrade,
         updateBrand,
         updateProductStatus,
         updatePlan,

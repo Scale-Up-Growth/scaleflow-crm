@@ -139,9 +139,12 @@ export function SiteHeader() {
           {/* Right Action Controls */}
           <div className="hidden items-center gap-2.5 lg:flex">
             {auth.user ? (
-              <span className="max-w-[150px] truncate rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700">
+              <Link
+                href="/dashboard"
+                className="max-w-[160px] truncate rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+              >
                 {auth.user.email}
-              </span>
+              </Link>
             ) : (
               <Link
                 href="/login"
@@ -158,10 +161,10 @@ export function SiteHeader() {
               Admin
             </Link>
             <Link
-              href="/app"
+              href={auth.user ? "/dashboard" : "/signup"}
               className="brand-bg inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm transition"
             >
-              {auth.user ? "Open CRM" : "Launch Live CRM"}
+              {auth.user ? "My Dashboard" : "Start Free Trial"}
             </Link>
           </div>
 
@@ -235,18 +238,18 @@ export function SiteHeader() {
               </Link>
               <div className="grid grid-cols-2 gap-2 pt-3">
                 <Link
-                  href="/admin"
+                  href={auth.user ? "/admin" : "/login"}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-xl border border-slate-200 px-3 py-2.5 text-center text-sm font-semibold text-slate-700"
                 >
-                  Owner Admin
+                  {auth.user ? "Owner Admin" : "Sign In"}
                 </Link>
                 <Link
-                  href="/app"
+                  href={auth.user ? "/dashboard" : "/signup"}
                   onClick={() => setMobileOpen(false)}
                   className="brand-bg rounded-xl px-3 py-2.5 text-center text-sm font-semibold text-white"
                 >
-                  Live CRM Demo
+                  {auth.user ? "My Dashboard" : "Start Free Trial"}
                 </Link>
               </div>
             </div>

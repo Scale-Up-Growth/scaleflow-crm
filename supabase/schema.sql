@@ -608,3 +608,103 @@ create policy "hotel_workspaces_owner_all"
   );
 
 grant select, insert, update, delete on public.hotel_workspaces to authenticated;
+
+-- 19. Customer Self-Read Policy & Self-Serve Trial RPCs (Dashboard + Product Access Lock)
+drop policy if exists "saas_customers_self_read" on public.saas_customers;
+create policy "saas_customers_self_read"
+  on public.saas_customers for select
+  to authenticated
+  using (
+    public.is_platform_owner()
+    or lower(coalesce(email, '')) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+
+create or replace function public.register_trial_customer_v2(
+  p_owner_name text,
+  p_business_name text,
+  p_email text,
+  p_phone text,
+  p_city text,
+  p_product_ids jsonb,
+  p_users_count integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id text;
+  v_products jsonb;
+begin
+  v_id := 'cust-' || lower(replace(coalesce(auth.uid()::text, gen_random_uuid()::text), '-', ''));
+  v_products := case
+    when p_product_ids is not null and jsonb_typeof(p_product_ids) = 'array' and jsonb_array_length(p_product_ids) > 0
+      then p_product_ids
+    else '["sales-crm"]'::jsonb
+  end;
+
+  insert into public.saas_customers (
+    id, owner_name, business_name, phone, email, city, gstin,
+    plan_id, product_ids, billing_cycle, amount_paid, status, users_count, joined_at, expires_at
+  )
+  values (
+    v_id,
+    coalesce(nullif(trim(p_owner_name), ''), 'New User'),
+    coalesce(nullif(trim(p_business_name), ''), 'My Business'),
+    coalesce(trim(p_phone), ''),
+    lower(coalesce(trim(p_email), '')),
+    coalesce(trim(p_city), ''),
+    '',
+    'growth',
+    v_products,
+    'annual',
+    0,
+    'Trial',
+    greatest(1, coalesce(p_users_count, 1)),
+    now(),
+    now() + interval '7 days'
+  )
+  on conflict (id) do nothing;
+end;
+$$;
+
+grant execute on function public.register_trial_customer_v2(text, text, text, text, text, jsonb, integer) to authenticated;
+
+create or replace function public.unlock_trial_product(p_product_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_cust public.saas_customers%rowtype;
+  v_next jsonb;
+begin
+  select * into v_cust
+  from public.saas_customers
+  where lower(coalesce(email, '')) = v_email
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'customer_not_found');
+  end if;
+
+  if v_cust.status <> 'Trial' then
+    return jsonb_build_object('ok', false, 'error', 'not_trial');
+  end if;
+
+  v_next := coalesce(v_cust.product_ids, '["sales-crm"]'::jsonb);
+  if not (v_next ? p_product_id) then
+    v_next := v_next || jsonb_build_array(p_product_id);
+    update public.saas_customers
+    set product_ids = v_next
+    where id = v_cust.id;
+  end if;
+
+  return jsonb_build_object('ok', true, 'product_ids', v_next);
+end;
+$$;
+
+grant execute on function public.unlock_trial_product(text) to authenticated;

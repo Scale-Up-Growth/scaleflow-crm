@@ -7,6 +7,7 @@ import { HrmStoreProvider } from "@/lib/hrm-store";
 import { RestaurantStoreProvider } from "@/lib/restaurant-store";
 import { HotelStoreProvider } from "@/lib/hotel-store";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
+import { AiSupportChatbot } from "@/components/AiSupportChatbot";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const viewport: Viewport = {
@@ -59,6 +60,7 @@ export default function RootLayout({
                   <HotelStoreProvider>
                     {children}
                     <PwaInstallBanner />
+                    <AiSupportChatbot />
                   </HotelStoreProvider>
                 </RestaurantStoreProvider>
               </HrmStoreProvider>

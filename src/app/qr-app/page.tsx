@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { QrWorkspace } from "@/components/qr/QrWorkspace";
+import { ProductAccessGuard } from "@/components/ProductAccessGuard";
 import { DEFAULT_BRAND } from "@/lib/defaults";
 
 export const metadata: Metadata = {
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function QrAppPage() {
-  return <QrWorkspace />;
+  return (
+    <ProductAccessGuard productId="qr-checkin">
+      <QrWorkspace />
+    </ProductAccessGuard>
+  );
 }

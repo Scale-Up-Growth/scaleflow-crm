@@ -15,6 +15,22 @@ export interface BrandSettings {
   announcementCta: string;
   announcementHref: string;
   siteUrl: string;
+  tutorialVideos?: Record<string, string>;
+}
+
+export interface CustomerAccess {
+  status: "Trial" | "Active" | "VIP Free" | "Suspended" | "Expired";
+  productIds: string[];
+  planId: string;
+  expiresAt: string;
+  daysLeft: number;
+  businessName: string;
+  ownerName: string;
+  phone: string;
+  city: string;
+  businessType: string;
+  teamSize: string;
+  source: "owner" | "cloud" | "metadata";
 }
 
 export type ProductStatus = "live" | "early_access" | "coming_soon" | "hidden";

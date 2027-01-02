@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/lib/store";
 import { PRODUCT_CATEGORIES } from "@/lib/defaults";
+import { getProductRoute } from "@/lib/product-guides";
 import { formatINR } from "@/lib/helpers";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
@@ -30,7 +31,7 @@ import { WaitlistModal } from "./WaitlistModal";
 const HOME_FAQS = [
   {
     q: "How is this different from Zoho CRM and Automate Business?",
-    a: "We combine the best of both and fix their biggest flaws: unlike Zoho, there is zero per-user tax and zero enterprise jargon. Unlike legacy callback-only sites, you can test the real interactive Sales CRM in 30 seconds — with Hinglish Voice-to-CRM and live trackable quotations built in.",
+    a: "We combine the best of both and fix their biggest flaws: unlike Zoho, there is zero per-user tax and zero enterprise jargon. Start a 7-Day Free Trial (no credit card) and get every software with Setup Videos and a 24×7 AI Guide.",
   },
   {
     q: "Are team users really unlimited on every plan?",
@@ -55,7 +56,7 @@ const HOME_FAQS = [
 ];
 
 export function HomeClient() {
-  const { state } = useAppStore();
+  const { state, auth } = useAppStore();
   const [heroTab, setHeroTab] = useState<"voice" | "quote" | "whatsapp">("voice");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -105,10 +106,10 @@ export function HomeClient() {
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
-                href="/app"
+                href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
                 className="brand-bg inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:-translate-y-0.5"
               >
-                Try Live CRM (No Signup)
+                {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Card)"}
                 <ArrowUpRight className="h-4 w-4" />
               </Link>
               <button
@@ -304,9 +305,12 @@ export function HomeClient() {
               </div>
 
               <div className="mt-3 flex items-center justify-between px-2 pb-1 text-xs text-slate-500">
-                <span>Try adding your own lead right now</span>
-                <Link href="/app" className="brand-text font-semibold hover:underline">
-                  Open full CRM workspace →
+                <span>7-Day Free Trial · No Credit Card</span>
+                <Link
+                  href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
+                  className="brand-text font-semibold hover:underline"
+                >
+                  {auth.user ? "Open Dashboard →" : "Start free trial →"}
                 </Link>
               </div>
             </div>
@@ -424,21 +428,13 @@ export function HomeClient() {
                           {isLive ? (
                             <Link
                               href={
-                                product.id === "qr-checkin"
-                                  ? "/qr-app"
-                                  : product.id === "attendance"
-                                  ? "/attendance-app"
-                                  : product.id === "hrm"
-                                  ? "/hrm-app"
-                                  : product.id === "restaurant-software"
-                                  ? "/restaurant-app"
-                                  : product.id === "hotel-management"
-                                  ? "/hotel-app"
-                                  : "/app"
+                                auth.user
+                                  ? getProductRoute(product.id)
+                                  : `/signup?product=${product.id}`
                               }
                               className="ml-auto rounded-lg bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
                             >
-                              Try Live
+                              {auth.user ? "Open App" : "Free Trial"}
                             </Link>
                           ) : (
                             <button
@@ -696,15 +692,16 @@ export function HomeClient() {
             Stop losing deals inside WhatsApp groups & spreadsheets.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-base text-slate-300">
-            Explore the full live Sales CRM right now — speak a Hinglish lead, open a trackable
-            quotation, and see your evening AI digest in seconds.
+            Start your 7-Day Free Trial with zero credit card — get instant access to your
+            Customer Dashboard, setup videos, and 24×7 AI onboarding coach.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
-              href="/app"
+              href={auth.user ? "/dashboard" : "/signup?product=sales-crm"}
               className="brand-bg inline-flex items-center gap-2 rounded-xl px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:-translate-y-0.5"
             >
-              Launch Live CRM Demo <ArrowUpRight className="h-4 w-4" />
+              {auth.user ? "Open My Dashboard" : "Start 7-Day Free Trial (No Card)"}{" "}
+              <ArrowUpRight className="h-4 w-4" />
             </Link>
             <Link
               href="/pricing"

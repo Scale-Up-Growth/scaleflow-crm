@@ -58,6 +58,10 @@ const CHECKLIST_ITEMS = [
   },
 ];
 
+function getTodayIst(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
 export function CustomerDashboard() {
   const {
     state,
@@ -77,7 +81,7 @@ export function CustomerDashboard() {
   const [busyPid, setBusyPid] = useState<string | null>(null);
   const [requestedPids, setRequestedPids] = useState<string[]>([]);
   const [savedBlueprint, setSavedBlueprint] = useState<SavedBlueprint | null>(null);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [dismissedTodayMap, setDismissedTodayMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     try {
@@ -85,8 +89,12 @@ export function CustomerDashboard() {
       if (bpRaw) setSavedBlueprint(JSON.parse(bpRaw) as SavedBlueprint);
       const disRaw = window.localStorage.getItem(DISMISSED_SUGGESTIONS_KEY);
       if (disRaw) {
-        const arr = JSON.parse(disRaw) as string[];
-        if (Array.isArray(arr)) setDismissedIds(arr);
+        const parsed = JSON.parse(disRaw) as unknown;
+        // Daily map format: { [suggestionKey]: "YYYY-MM-DD" (IST) }
+        // Legacy permanent array format is ignored so suggestions calmly reappear once per day.
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          setDismissedTodayMap(parsed as Record<string, string>);
+        }
       }
     } catch {
       // ignore
@@ -94,8 +102,9 @@ export function CustomerDashboard() {
   }, []);
 
   const dismissSuggestion = (key: string) => {
-    setDismissedIds((prev) => {
-      const next = Array.from(new Set([...prev, key]));
+    const today = getTodayIst();
+    setDismissedTodayMap((prev) => {
+      const next = { ...prev, [key]: today };
       try {
         window.localStorage.setItem(DISMISSED_SUGGESTIONS_KEY, JSON.stringify(next));
       } catch {
@@ -225,6 +234,11 @@ export function CustomerDashboard() {
 
   const isTrialActive = access.status === "Trial";
   const isBlocked = access.status === "Suspended" || access.status === "Expired";
+
+  const todayIst = getTodayIst();
+  const dismissedIds = Object.entries(dismissedTodayMap)
+    .filter(([, date]) => date === todayIst)
+    .map(([key]) => key);
 
   const smartSuggestion = computeDashboardSmartSuggestion({
     businessType: access.businessType,
@@ -482,12 +496,57 @@ export function CustomerDashboard() {
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <Link
-                  href={smartSuggestion.ctaHref}
-                  className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm"
-                >
-                  {smartSuggestion.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                {smartSuggestion.kind === "upgrade" ? (
+                  isTrialActive ? (
+                    <button
+                      type="button"
+                      disabled={busyPid === smartSuggestion.productId}
+                      onClick={() => {
+                        const targetProd = state.products.find(
+                          (p) => p.id === smartSuggestion.productId
+                        );
+                        handleUnlockTrial(
+                          smartSuggestion.productId,
+                          targetProd?.name || smartSuggestion.title
+                        );
+                      }}
+                      className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm disabled:opacity-60"
+                    >
+                      {busyPid === smartSuggestion.productId ? "Unlocking..." : "Start Free Trial"}{" "}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  ) : requestedPids.includes(smartSuggestion.productId) ? (
+                    <Link
+                      href="/pricing"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm"
+                    >
+                      Requested ✓ · View Plans
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetProd = state.products.find(
+                          (p) => p.id === smartSuggestion.productId
+                        );
+                        handleRequestUpgrade(
+                          smartSuggestion.productId,
+                          targetProd?.name || smartSuggestion.title
+                        );
+                      }}
+                      className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm"
+                    >
+                      Start Free Trial <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )
+                ) : (
+                  <Link
+                    href={smartSuggestion.ctaHref}
+                    className="brand-bg inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm"
+                  >
+                    {smartSuggestion.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => dismissSuggestion(smartSuggestion.key)}

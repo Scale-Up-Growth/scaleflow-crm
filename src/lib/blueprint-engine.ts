@@ -434,7 +434,7 @@ export function computeDashboardSmartSuggestion(params: {
         title: `Next Best Automation: ${prod.name}`,
         reason: `Aapke ${savedBlueprint.answers.businessType} Blueprint ke hisaab se yeh module add karne se workflow aur smooth ho jayega.`,
         benefit: prod.tagline,
-        ctaLabel: "Explore This Software",
+        ctaLabel: "Start Free Trial",
         ctaHref: `/${prod.slug}`,
       });
     }
@@ -456,7 +456,7 @@ export function computeDashboardSmartSuggestion(params: {
         title: "Automate Attendance & Salary Slips Too",
         reason: `Aapki team badh rahi hai (${crmTeamCount}+ members). Selfie + GPS attendance aur automatic salary slips connect karein?`,
         benefit: prod.tagline,
-        ctaLabel: "See Smart Attendance",
+        ctaLabel: "Start Free Trial",
         ctaHref: `/${prod.slug}`,
       });
     }
@@ -478,7 +478,7 @@ export function computeDashboardSmartSuggestion(params: {
         title: "Connect Your Bot Leads to Sales CRM + Meta CAPI",
         reason: `Aapka AI Bot already ${botLeadCount} leads capture kar chuka hai — CRM se follow-ups & Meta Ads quality aur improve hogi.`,
         benefit: prod.tagline,
-        ctaLabel: "Explore Sales CRM",
+        ctaLabel: "Start Free Trial",
         ctaHref: `/${prod.slug}`,
       });
     }

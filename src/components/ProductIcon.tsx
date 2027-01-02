@@ -1,4 +1,5 @@
 import {
+  Bot,
   Building2,
   MessageCircle,
   QrCode,
@@ -22,6 +23,8 @@ export function ProductIcon({
       return <TrendingUp className={className} />;
     case "whatsapp":
       return <MessageCircle className={className} />;
+    case "bot":
+      return <Bot className={className} />;
     case "qr":
       return <QrCode className={className} />;
     case "attendance":

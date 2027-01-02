@@ -40,6 +40,11 @@ export default function manifest(): MetadataRoute.Manifest {
         url: "/app",
       },
       {
+        name: "AI Sales Bot",
+        short_name: "Sales Bot",
+        url: "/bot-app",
+      },
+      {
         name: "QR Check-In",
         short_name: "QR Pass",
         url: "/qr-app",

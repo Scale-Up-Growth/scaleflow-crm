@@ -16,6 +16,7 @@ interface ChatMessage {
   role: "user" | "bot";
   text: string;
   reply?: AiReply;
+  engine?: "gemini" | "smart-local";
 }
 
 export function AiSupportChatbot() {
@@ -24,6 +25,8 @@ export function AiSupportChatbot() {
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState<"hinglish" | "en">("hinglish");
   const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [liveEngine, setLiveEngine] = useState<"gemini" | "smart-local">("smart-local");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -36,24 +39,81 @@ export function AiSupportChatbot() {
           role: "bot",
           text:
             lang === "hinglish"
-              ? `Namaste! Main ${state.brand.brandName} ka 24×7 AI Guide hoon. Mujhse software recommendation, pricing, 7-day free trial, ya kisi bhi app ka step-by-step setup poochiye!`
-              : `Hi! I'm your 24×7 ${state.brand.brandName} AI Guide. Ask me which software fits your business, pricing, 7-day free trial, or step-by-step setup help!`,
+              ? `Namaste! Main ${state.brand.brandName} ka 24×7 AI Sales & Setup Guide hoon. Mujhse software recommendation, ROI/loss math, pricing, 7-day free trial, ya kisi bhi app ka step-by-step setup poochiye!`
+              : `Hi! I'm your 24×7 ${state.brand.brandName} AI Sales & Setup Guide. Ask me which software fits your business, ROI savings, pricing, 7-day free trial, or step-by-step setup!`,
         },
       ]);
     }
   }, [lang, messages.length, state.brand.brandName]);
 
-  const sendQuery = (raw: string) => {
+  const sendQuery = async (raw: string, pathOverride?: string) => {
     const text = raw.trim();
-    if (!text) return;
-    const reply = generateAiAssistantReply(text, pathname, lang, state.products, state.plans);
+    if (!text || busy) return;
     const idBase = `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${idBase}`, role: "user", text },
-      { id: `b-${idBase}`, role: "bot", text: reply.answer, reply },
-    ]);
+    const nextHistory = [...messages, { id: `u-${idBase}`, role: "user" as const, text }];
+    setMessages(nextHistory);
     setInput("");
+    setBusy(true);
+
+    const activePath = pathOverride || pathname;
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          history: nextHistory.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+          pathname: activePath,
+          lang,
+          brandName: state.brand.brandName,
+          products: state.products,
+          plans: state.plans,
+        }),
+      });
+      if (!res.ok) throw new Error("chat_api_error");
+      const data = (await res.json()) as {
+        reply?: string;
+        steps?: string[];
+        actions?: { label: string; href: string }[];
+        engine?: "gemini" | "smart-local";
+      };
+      if (data.engine) setLiveEngine(data.engine);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `b-${idBase}`,
+          role: "bot",
+          text: data.reply || "How can I help grow your business?",
+          reply: {
+            answer: data.reply || "",
+            steps: data.steps,
+            actions: data.actions,
+          },
+          engine: data.engine,
+        },
+      ]);
+    } catch {
+      const fallback = generateAiAssistantReply(
+        text,
+        activePath,
+        lang,
+        state.products,
+        state.plans
+      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `b-${idBase}`,
+          role: "bot",
+          text: fallback.answer,
+          reply: fallback,
+          engine: "smart-local",
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Global custom event trigger from Dashboard / Access Guard / Guide Modal
@@ -64,29 +124,18 @@ export function AiSupportChatbot() {
       if (custom.detail?.prompt) {
         const prompt = custom.detail.prompt;
         setTimeout(() => {
-          const reply = generateAiAssistantReply(
-            prompt,
-            window.location.pathname,
-            lang,
-            state.products,
-            state.plans
-          );
-          const idBase = `${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-          setMessages((prev) => [
-            ...prev,
-            { id: `u-${idBase}`, role: "user", text: prompt },
-            { id: `b-${idBase}`, role: "bot", text: reply.answer, reply },
-          ]);
+          void sendQuery(prompt, window.location.pathname);
         }, 120);
       }
     };
     window.addEventListener("scaleflow:open-ai-chat", handler);
     return () => window.removeEventListener("scaleflow:open-ai-chat", handler);
-  }, [lang, state.products, state.plans]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, state.products, state.plans, messages, busy]);
 
   useEffect(() => {
     if (open) endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, open]);
+  }, [messages, open, busy]);
 
   const quickQuestions = getContextQuickQuestions(pathname, lang);
   const waHref = `https://wa.me/${state.brand.whatsappNumber.replace(/\D/g, "")}?text=${encodeURIComponent(
@@ -120,8 +169,14 @@ export function AiSupportChatbot() {
               </span>
               <div className="leading-tight">
                 <p className="text-xs font-extrabold">{state.brand.brandName} AI Guide</p>
-                <p className="flex items-center gap-1 text-[10px] text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> 24×7 Instant Help
+                <p className="flex items-center gap-1.5 text-[10px] text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span>24×7 AI Sales & Setup Guide</span>
+                  {liveEngine === "gemini" && (
+                    <span className="rounded bg-indigo-500/40 px-1 py-0.5 text-[9px] font-bold text-indigo-100">
+                      Gemini Live
+                    </span>
+                  )}
                 </p>
               </div>
             </div>
@@ -153,7 +208,7 @@ export function AiSupportChatbot() {
                 className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
+                  className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
                     m.role === "user"
                       ? "brand-bg font-medium text-white"
                       : "border border-slate-200 bg-white text-slate-800"
@@ -187,6 +242,13 @@ export function AiSupportChatbot() {
                 </div>
               </div>
             ))}
+            {busy && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-indigo-600 shadow-sm">
+                  Thinking...
+                </div>
+              </div>
+            )}
             <div ref={endRef} />
           </div>
 
@@ -196,7 +258,7 @@ export function AiSupportChatbot() {
               <button
                 key={q}
                 type="button"
-                onClick={() => sendQuery(q)}
+                onClick={() => void sendQuery(q)}
                 className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
               >
                 {q}
@@ -208,7 +270,7 @@ export function AiSupportChatbot() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendQuery(input);
+              void sendQuery(input);
             }}
             className="flex items-center gap-2 border-t border-slate-200 bg-white p-2.5"
           >
@@ -217,15 +279,16 @@ export function AiSupportChatbot() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 lang === "hinglish"
-                  ? "Apna sawaal likhein... (jaise hotel / pricing)"
-                  : "Ask anything... (e.g. hotel / pricing)"
+                  ? "Apna sawaal likhein... (jaise hotel / mehenga / bot)"
+                  : "Ask anything... (e.g. hotel / pricing / sales bot)"
               }
               className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-indigo-500 focus:bg-white"
             />
             <button
               type="submit"
+              disabled={busy}
               aria-label="Send message"
-              className="brand-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
+              className="brand-bg flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white disabled:opacity-60"
             >
               <Send className="h-3.5 w-3.5" />
             </button>

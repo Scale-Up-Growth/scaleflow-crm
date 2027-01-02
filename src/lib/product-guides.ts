@@ -3,6 +3,7 @@ import type { PricingPlan, ProductItem } from "./types";
 export const LIVE_PRODUCT_IDS = [
   "sales-crm",
   "whatsapp-automation",
+  "ai-sales-bot",
   "qr-checkin",
   "attendance",
   "hrm",
@@ -13,6 +14,7 @@ export const LIVE_PRODUCT_IDS = [
 export const PRODUCT_APP_ROUTES: Record<string, string> = {
   "sales-crm": "/app",
   "whatsapp-automation": "/app",
+  "ai-sales-bot": "/bot-app",
   "qr-checkin": "/qr-app",
   attendance: "/attendance-app",
   hrm: "/hrm-app",
@@ -25,6 +27,9 @@ export function getProductRoute(productId: string): string {
 }
 
 export function getProductIdFromPath(pathname: string): string | null {
+  if (pathname.startsWith("/bot-app") || pathname.startsWith("/ai-sales-bot") || pathname.startsWith("/bot/")) {
+    return "ai-sales-bot";
+  }
   if (pathname.startsWith("/qr-app") || pathname.startsWith("/qr-checkin")) return "qr-checkin";
   if (pathname.startsWith("/attendance-app") || pathname.startsWith("/attendance")) return "attendance";
   if (pathname.startsWith("/hrm-app") || pathname.startsWith("/hrm")) return "hrm";
@@ -180,6 +185,42 @@ export const PRODUCT_GUIDES: Record<string, ProductGuide> = {
         title: "Scale to Official Meta Cloud API",
         action: "When ready for 24×7 automated Day 1 / Day 3 / Day 7 drips, toggle Auto-Welcome inside Lead Capture / WhatsApp settings.",
         tip: "Meta charges are paid directly at actuals — zero hidden markup.",
+      },
+    ],
+  },
+  "ai-sales-bot": {
+    productId: "ai-sales-bot",
+    title: "AI Sales Closer Bot Setup",
+    durationLabel: "3-min interactive guide",
+    summary:
+      "Build your own 24×7 AI salesperson trained on your prices, benefits, loss-without-buying framing & objections — share via link, QR, or website embed.",
+    proTipHinglish:
+      "Pro Tip: Ek sales rep ki salary ₹20k–₹35k/mo hoti hai — yeh AI Sales Bot 24×7 jaag kar website, Ads & WhatsApp leads ko khud close aur capture karta hai!",
+    steps: [
+      {
+        title: "Pick Your Industry Preset (1 Click)",
+        action: "Open /bot-app → Bot Builder → select Real Estate, Agency, Clinic, Coaching, Hotel, or B2B to auto-load products & objections.",
+        tip: "Zero blank-page tension — 30 second mein realistic sales bot ready!",
+      },
+      {
+        title: "Add Prices, Benefits & 'Loss Without Buying'",
+        action: "Edit each product with its exact ₹ price, key benefit, and what the buyer loses every month by delaying.",
+        tip: "Consultative selling converts 2–3× better than plain FAQ replies.",
+      },
+      {
+        title: "Configure Objection Rebuttals",
+        action: "Add common buyer doubts like 'Price zyada hai', 'Soch ke batata hoon', or 'Staff trained nahi hai' with smart replies.",
+        tip: "Gemini AI (when enabled) handles custom buyer phrasing automatically.",
+      },
+      {
+        title: "Test in Live AI Simulator",
+        action: "Switch to Live AI Simulator → tap test prompts like 'Price zyada hai' → watch the Sales Stage bar move Discovery → Ready to Close.",
+        tip: "Check the Captured Leads & ROI tab to see salary saved every month.",
+      },
+      {
+        title: "Share Public Link, QR Standee or Website Embed",
+        action: "Copy your public /bot/live URL for Instagram/WhatsApp bio, download the QR standee, or paste the 1-line iframe embed on your website.",
+        tip: "Push any captured hot lead straight to Sales CRM in 1 click!",
       },
     ],
   },
@@ -370,6 +411,21 @@ export function getContextQuickQuestions(
   lang: "hinglish" | "en"
 ): string[] {
   const pid = getProductIdFromPath(pathname);
+  if (pid === "ai-sales-bot") {
+    return lang === "hinglish"
+      ? [
+          "AI Sales Bot meri team ki salary kaise bachayega?",
+          "Bot apni website & WhatsApp par kaise lagayein?",
+          "Price zyada laga to kya fayda?",
+          "7-day free trial kaise start karein?",
+        ]
+      : [
+          "How does AI Sales Bot replace extra reps?",
+          "How to embed on website & WhatsApp?",
+          "Show ROI & pricing plans",
+          "Start 7-day free trial",
+        ];
+  }
   if (pid === "sales-crm" || pid === "whatsapp-automation") {
     return lang === "hinglish"
       ? [
@@ -496,6 +552,110 @@ export function generateAiAssistantReply(
     plans[0];
   const monthlyEq = crmPlan ? Math.round(crmPlan.annualPrice / 12) : 2083;
   const annualAmt = crmPlan ? crmPlan.annualPrice : 24999;
+
+  // Off-topic guardrail (keep AI strictly focused on selling our products & growing their business)
+  if (
+    q.includes("cricket") ||
+    q.includes("match") ||
+    q.includes("movie") ||
+    q.includes("weather") ||
+    q.includes("joke") ||
+    q.includes("python") ||
+    q.includes("bubble sort") ||
+    q.includes("javascript code") ||
+    q.includes("recipe") ||
+    q.includes("politics") ||
+    q.includes("election") ||
+    q.includes("poem") ||
+    q.includes("story") ||
+    q.includes("homework") ||
+    q.includes("bollywood")
+  ) {
+    return {
+      answer: isHi
+        ? "Haha, main sirf aapke business ko grow karne aur har mahine ₹25,000+ bachane mein madad karne ke liye bana hoon! Bataiye — aapka business kis category mein hai? Main best software + exact ROI dikha deta hoon."
+        : "I'm dedicated exclusively to helping you grow your business, stop revenue leakage, and pick the right software from our suite! What type of business do you run?",
+      steps: isHi
+        ? [
+            "Missed leads & slow follow-ups → Sales CRM + WhatsApp AI",
+            "Bina sales team lagaye 24×7 closing → AI Sales Closer Bot",
+            "Staff attendance / proxy / task miss → Smart Attendance & HRM",
+            "Cafe / Restaurant / Hotel / Events → POS, PMS & QR Check-In",
+          ]
+        : [
+            "Missed leads & slow follow-ups → Sales CRM + WhatsApp AI",
+            "24×7 sales without hiring extra reps → AI Sales Closer Bot",
+            "Staff tracking & daily SOPs → Smart Attendance & HRM",
+            "Cafe / Restaurant / Hotel / Events → POS, PMS & QR Check-In",
+          ],
+      actions: [
+        { label: isHi ? "7-Day Free Trial (No Card)" : "Start 7-Day Free Trial", href: "/signup" },
+        { label: isHi ? "Saare Plans Dekhein" : "View Pricing", href: "/pricing" },
+      ],
+    };
+  }
+
+  // Objection Handling (Too expensive / delay / loss / ROI / benefits)
+  if (
+    q.includes("mehenga") ||
+    q.includes("expensive") ||
+    q.includes("zyada") ||
+    q.includes("budget") ||
+    q.includes("soch ke") ||
+    q.includes("baad me") ||
+    q.includes("loss") ||
+    q.includes("nuksan") ||
+    q.includes("fayda") ||
+    q.includes("benefit") ||
+    q.includes("why buy") ||
+    q.includes("kyu lu")
+  ) {
+    return {
+      answer: isHi
+        ? `Honest math dekhiye: Ek mahine mein agar sirf 2 leads missed follow-up ya late reply ki wajah se haath se nikal gayi, to ₹20,000–₹60,000 ka seedha loss hota hai! Hamara poora unlimited-user software usse 10× sasta padta hai (~₹${monthlyEq.toLocaleString("en-IN")}/mo billed annually + GST) — aur extra sales rep salary (₹25k+/mo) bhi bachti hai.`
+        : `Do the quick math: losing just 2 deals a month to slow follow-ups or staff gaps costs ₹20,000–₹60,000+. Our unlimited-user suite starts around ~₹${monthlyEq.toLocaleString("en-IN")}/mo (billed annually + GST) — saving you 10× more while eliminating per-seat CRM taxes and extra hiring.`,
+      steps: isHi
+        ? [
+            "Bina software: 40–60% leads late reply se cold ho jaati hain + ₹800–₹3,000/user extra CRM tax.",
+            "Saath mein: 5-second WhatsApp reply, Hinglish Voice AI, trackable GST quotes & 24×7 AI Sales Bot.",
+            "Coupon LAUNCH20 se annual Growth plan par flat 20% OFF milta hai!",
+            "Risk bilkul zero: pehle 7-Day Free Trial (No Credit Card) chala kar khud result dekhein.",
+          ]
+        : [
+            "Cost of waiting: 40–60% leads cool off without instant follow-up + legacy per-seat fees.",
+            "With us: 5-sec WhatsApp reply, Hinglish Voice AI, live quote tracking & 24×7 AI Sales Bot.",
+            "Save 20% OFF annual Growth plans with coupon LAUNCH20.",
+            "Zero risk: test for 7 full days free with no credit card required.",
+          ],
+      actions: [
+        { label: isHi ? "Free 7-Day Trial Start Karein" : "Start Free 7-Day Trial", href: "/signup" },
+        { label: isHi ? "LAUNCH20 Pricing Dekhein" : "View Plans & LAUNCH20", href: "/pricing" },
+      ],
+    };
+  }
+
+  // AI Sales Closer Bot (Product #8)
+  if (
+    q.includes("sales bot") ||
+    q.includes("sell bot") ||
+    q.includes("closer bot") ||
+    q.includes("chatbot") ||
+    q.includes("ai bot") ||
+    q.includes("bina team") ||
+    q.includes("team nahi") ||
+    q.includes("24x7 sales")
+  ) {
+    return {
+      answer: isHi
+        ? "AI Sales Closer Bot aapka 24×7 AI salesperson hai! Ek sales rep ki ₹25,000–₹35,000/mo salary dene ki jagah yeh bot aapki website, Instagram bio, Ads & WhatsApp link par khud customers ko products samjhata hai, loss/ROI dikhata hai, objections handle karta hai aur hot leads capture karta hai!"
+        : "AI Sales Closer Bot is your 24×7 AI salesperson! Instead of hiring extra reps at ₹25,000–₹35,000/mo, it pitches your products, handles price objections, explains cost-of-inaction, and captures hot buyer leads directly from your website, Instagram bio, Ads, or QR standee.",
+      steps: PRODUCT_GUIDES["ai-sales-bot"].steps.slice(0, 4).map((s) => `${s.title}: ${s.action}`),
+      actions: [
+        { label: isHi ? "AI Sales Bot Trial Start Karein" : "Start AI Sales Bot Trial", href: "/signup?product=ai-sales-bot" },
+        { label: isHi ? "Live Public Bot Dekhein" : "Try Public Bot Demo", href: "/bot/live" },
+      ],
+    };
+  }
 
   // Trial / Credit Card
   if (

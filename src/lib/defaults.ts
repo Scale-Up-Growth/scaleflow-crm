@@ -80,7 +80,7 @@ export const PRODUCT_CATEGORIES: ProductCategory[] = [
     label: "Sales & Growth",
     shortLabel: "Sales & Growth",
     tagline: "Capture leads, automate WhatsApp & rank on Google.",
-    productIds: ["sales-crm", "whatsapp-automation", "ai-seo-blog"],
+    productIds: ["sales-crm", "whatsapp-automation", "ai-sales-bot", "ai-seo-blog"],
   },
   {
     id: "team",
@@ -223,6 +223,69 @@ export const DEFAULT_PRODUCTS: ProductItem[] = [
       {
         q: "Can it write replies in Hinglish?",
         a: "Yes — switch between crisp English and friendly Hinglish messages in one click.",
+      },
+    ],
+  },
+  {
+    id: "ai-sales-bot",
+    slug: "ai-sales-bot",
+    name: "AI Sales Closer Bot",
+    shortTitle: "AI Sales Bot",
+    tagline: "Your 24×7 AI salesperson that pitches, handles objections & closes leads.",
+    description:
+      "Replace costly extra sales reps with a trained AI Sales Closer Bot on your website, Instagram bio, Ads & WhatsApp link. It explains benefits, shows loss-without-buying ROI, handles price objections, and captures hot buyer leads automatically.",
+    status: "live",
+    icon: "bot",
+    badgeText: "Live Now",
+    features: [
+      {
+        title: "24×7 Consultative AI Closer",
+        desc: "Greets every visitor in 1 second, recommends the right product, and pushes smoothly toward booking or WhatsApp closing.",
+      },
+      {
+        title: "Loss-Without-Buying & ROI Pitching",
+        desc: "Train your bot with exact ₹ losses buyers suffer when they delay — converting 2–3× better than boring FAQ chatbots.",
+      },
+      {
+        title: "Smart Objection Rebuttal Playbook",
+        desc: "Handles 'Price zyada hai', 'Soch ke batata hoon', and custom industry doubts with Gemini AI + built-in fallback.",
+      },
+      {
+        title: "6 Ready Indian Industry Presets",
+        desc: "Launch in 30 seconds with pre-built Real Estate, Agency, Clinic, Coaching, Hotel & B2B sales scripts.",
+      },
+      {
+        title: "Shareable Link, Website Embed & QR",
+        desc: "Put your public /bot/live link in Instagram/WhatsApp bio, showroom QR standee, or paste 1-line iframe embed on any site.",
+      },
+      {
+        title: "1-Click Push Hot Leads to Sales CRM",
+        desc: "Every captured Name & WhatsApp lead flows straight into your Sales CRM with Hot/Warm intent tags and ROI savings meter.",
+      },
+    ],
+    useCases: [
+      "Digital Marketing & SaaS Agencies",
+      "Real Estate Brokers & Projects",
+      "Clinics, Dental & Aesthetic Centers",
+      "Coaching Institutes & Course Sellers",
+      "Hotels, Resorts & Wedding Venues",
+      "B2B Manufacturers & Distributors",
+    ],
+    seoTitle: "AI Sales Closer Bot India | 24x7 Website & WhatsApp AI Salesperson",
+    seoDescription:
+      "Stop hiring extra sales reps just to answer FAQs. Launch a 24x7 AI Sales Closer Bot trained on your prices, benefits, loss framing & objections with instant CRM lead sync.",
+    faqs: [
+      {
+        q: "Can it work without hiring a separate sales team?",
+        a: "Yes! It answers every inquiry in 1 second 24×7, explains exact ROI, handles common objections, and captures ready-to-buy WhatsApp numbers automatically.",
+      },
+      {
+        q: "Do I need coding to put it on my website or Instagram?",
+        a: "Zero coding. Share your public /bot/live link in Instagram/WhatsApp bio, print the QR standee, or copy-paste a 1-line iframe code onto any website.",
+      },
+      {
+        q: "Does it talk strictly about my products only?",
+        a: "Yes — strict sales guardrails keep the bot 100% focused on selling your offers and politely redirecting off-topic questions back to your products.",
       },
     ],
   },
@@ -670,6 +733,62 @@ export const DEFAULT_PLANS: PricingPlan[] = [
       "Up to 5 WhatsApp Business numbers",
       "Unlimited broadcasts & drip flows",
       "Priority template approval guidance",
+    ],
+  },
+
+  // --- AI SALES CLOSER BOT ---
+  {
+    id: "bot-starter",
+    productId: "ai-sales-bot",
+    name: "Starter",
+    badge: "Solo & Small Business",
+    monthlyPrice: 0,
+    annualPrice: 14999,
+    annualOnly: true,
+    tagline: "Your first 24×7 AI salesperson via shareable link & QR.",
+    highlighted: false,
+    features: [
+      "1 custom-trained AI Sales Closer Bot",
+      "Up to 15 products/offers & objection scripts",
+      "Public /bot link + printable QR standee",
+      "Hinglish + English consultative selling",
+      "Unlimited lead captures + WhatsApp close button",
+    ],
+  },
+  {
+    id: "bot-growth",
+    productId: "ai-sales-bot",
+    name: "Growth AI",
+    badge: "Most Popular",
+    monthlyPrice: 2499,
+    annualPrice: 24999,
+    annualOnly: false,
+    tagline: "Full Gemini AI brain + website embed + 1-click CRM sync.",
+    highlighted: true,
+    features: [
+      "Everything in Starter (Unlimited team users)",
+      "Google Gemini AI live custom answers",
+      "Strict sales-only & off-topic guardrails",
+      "1-line website iframe embed widget",
+      "1-click push hot leads to Sales CRM",
+      "Monthly sales rep salary saved ROI meter",
+    ],
+  },
+  {
+    id: "bot-scale",
+    productId: "ai-sales-bot",
+    name: "Scale",
+    badge: "Multi-Brand & Agencies",
+    monthlyPrice: 4499,
+    annualPrice: 44999,
+    annualOnly: false,
+    tagline: "Run unlimited client bots with custom branding & priority setup.",
+    highlighted: false,
+    features: [
+      "Everything in Growth AI",
+      "Up to 10 industry bots / client workspaces",
+      "Custom domain & white-label embed options",
+      "Dedicated prompt & objection script audit",
     ],
   },
 

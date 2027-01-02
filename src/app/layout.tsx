@@ -6,6 +6,7 @@ import { AttendanceStoreProvider } from "@/lib/attendance-store";
 import { HrmStoreProvider } from "@/lib/hrm-store";
 import { RestaurantStoreProvider } from "@/lib/restaurant-store";
 import { HotelStoreProvider } from "@/lib/hotel-store";
+import { BotStoreProvider } from "@/lib/bot-store";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { AiSupportChatbot } from "@/components/AiSupportChatbot";
 import { DEFAULT_BRAND } from "@/lib/defaults";
@@ -58,9 +59,11 @@ export default function RootLayout({
               <HrmStoreProvider>
                 <RestaurantStoreProvider>
                   <HotelStoreProvider>
-                    {children}
-                    <PwaInstallBanner />
-                    <AiSupportChatbot />
+                    <BotStoreProvider>
+                      {children}
+                      <PwaInstallBanner />
+                      <AiSupportChatbot />
+                    </BotStoreProvider>
                   </HotelStoreProvider>
                 </RestaurantStoreProvider>
               </HrmStoreProvider>

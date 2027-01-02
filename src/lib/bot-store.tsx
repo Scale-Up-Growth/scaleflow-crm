@@ -1,0 +1,528 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import type {
+  BotConfig,
+  BotIndustryKey,
+  BotLead,
+  BotObjection,
+  BotProductItem,
+  BotWorkspaceState,
+} from "./bot-types";
+import { getSupabaseClient } from "./supabase";
+import { useAppStore } from "./store";
+
+const STORAGE_KEY = "scaleflow_salesbot_v1";
+
+export const BOT_INDUSTRY_PRESETS: Record<
+  BotIndustryKey,
+  { label: string; config: Omit<BotConfig, "slug" | "whatsappNumber"> }
+> = {
+  agency: {
+    label: "Digital Agency / SaaS",
+    config: {
+      industry: "agency",
+      businessName: "ScaleUp Growth Lab",
+      botName: "Aarav (AI Sales Closer)",
+      city: "Jaipur",
+      language: "hinglish",
+      salesStyle: "roi_closer",
+      offerBanner: "Is week FREE 15-min Growth Audit + Flat 20% OFF Launch Offer",
+      welcomeMessage:
+        "Namaste! Main Aarav hoon — ScaleUp Growth Lab ka 24×7 AI Sales Advisor. Kya aap zyada quality leads aur automatic sales close karna chahte hain?",
+      products: [
+        {
+          id: "bp-1",
+          name: "Meta Ads + AI Lead Engine",
+          price: 19999,
+          billingLabel: "per month",
+          benefit: "High-intent Facebook/Instagram leads seedha CRM mein + 5-sec auto follow-up.",
+          lossWithout:
+            "Bina structured system ke 40–60% ad budget junk leads & slow replies mein waste hota hai (₹30,000+/mo loss).",
+        },
+        {
+          id: "bp-2",
+          name: "Complete AI Sales Suite",
+          price: 24999,
+          billingLabel: "per year",
+          benefit: "Unlimited-user CRM + Hinglish Voice AI + AI Sales Closer Bot ek saath.",
+          lossWithout:
+            "Extra sales rep salary ₹25k/mo + Zoho per-seat fees milakar har saal ₹3 Lakh+ extra kharcha.",
+        },
+      ],
+      objections: [
+        {
+          id: "bo-1",
+          trigger: "price zyada mehenga budget",
+          response:
+            "Bilkul valid point hai! Ek mahine mein sirf 2 extra deals close hote hi poora saal ka investment recover ho jaata hai — aur pehle free demo/audit se result khud check karein.",
+        },
+        {
+          id: "bo-2",
+          trigger: "soch ke baad me",
+          response:
+            "Zaroor sochiye — bas itna yaad rakhiye ki delay karne se roz 2–3 hot leads competitors ke paas jaa rahi hain. Main aapko 2-minute comparison WhatsApp par bhej deta hoon.",
+        },
+      ],
+    },
+  },
+  real_estate: {
+    label: "Real Estate / Builder",
+    config: {
+      industry: "real_estate",
+      businessName: "Royal Heights Properties",
+      botName: "Riya (Property Advisor)",
+      city: "Gurugram",
+      language: "hinglish",
+      salesStyle: "urgency",
+      offerBanner: "Free Site Visit Cab + ₹1.5 Lakh Early Booking Discount (Limited Units)",
+      welcomeMessage:
+        "Namaste! Main Riya hoon Royal Heights se. Aap 2 BHK / 3 BHK / Commercial investment dekh rahe hain? Budget batayein, main best unit lock karwa deti hoon!",
+      products: [
+        {
+          id: "re-1",
+          name: "3 BHK Luxury Corner Flat",
+          price: 8500000,
+          billingLabel: "starting price",
+          benefit: "Ready-to-move, club house, metro se 5 min & 8% rental appreciation zone.",
+          lossWithout:
+            "Har quarter launch prices 6–10% badh rahe hain — late booking matlab ₹5–8 Lakh extra cost.",
+        },
+        {
+          id: "re-2",
+          name: "Commercial High-Street Shop",
+          price: 4500000,
+          billingLabel: "starting price",
+          benefit: "Assured lease ROI + zero maintenance for 1st year.",
+          lossWithout:
+            "Prime ground-floor corner units fast sell out ho rahe hain — high rental return miss ho jayega.",
+        },
+      ],
+      objections: [
+        {
+          id: "reo-1",
+          trigger: "price zyada mehenga budget",
+          response:
+            "Is zone mein flexible 20:80 payment plan & home loan approval included hai — pehle free site visit karke comparison khud dekh lijiye.",
+        },
+        {
+          id: "reo-2",
+          trigger: "soch ke family baad me",
+          response:
+            "Bilkul family ke saath decide karein! Weekend par FREE site visit slot reserve kar lein taaki preferred floor hold rahe.",
+        },
+      ],
+    },
+  },
+  clinic: {
+    label: "Clinic / Dental / Aesthetic",
+    config: {
+      industry: "clinic",
+      businessName: "Aura Skin & Dental Care",
+      botName: "Dr. Care Assistant",
+      city: "Mumbai",
+      language: "hinglish",
+      salesStyle: "advisor",
+      offerBanner: "First Consultation + Digital Scan ₹999 (Limited Daily Slots)",
+      welcomeMessage:
+        "Namaste! Main Aura Care ki AI assistant hoon. Skin, Hair ya Dental treatment ke liye best doctor slot & exact package jaan sakte hain!",
+      products: [
+        {
+          id: "cl-1",
+          name: "Laser Skin Glow Package (4 Sessions)",
+          price: 12999,
+          billingLabel: "complete package",
+          benefit: "US-FDA approved painless laser with dermatologist supervision.",
+          lossWithout:
+            "Home remedies & delay se pigmentation/marks aur deep ho sakte hain — baad mein cost double hoti hai.",
+        },
+        {
+          id: "cl-2",
+          name: "Clear Aligner Smile Makeover",
+          price: 59999,
+          billingLabel: "EMI available",
+          benefit: "Invisible aligners, zero metal braces, 3D smile preview included.",
+          lossWithout:
+            "Unaligned bite se long-term enamel wear & confidence gap rehta hai — easy EMI se aaj start kar sakte hain.",
+        },
+      ],
+      objections: [
+        {
+          id: "clo-1",
+          trigger: "price zyada mehenga cost",
+          response:
+            "Hamare paas 0% EMI aur transparent combo packages hain — pehle ₹999 consultation mein exact doctor plan jaan lijiye.",
+        },
+      ],
+    },
+  },
+  coaching: {
+    label: "Coaching / Course Seller",
+    config: {
+      industry: "coaching",
+      businessName: "Apex Career Academy",
+      botName: "Kabir (Counselor AI)",
+      city: "Kota / Online",
+      language: "hinglish",
+      salesStyle: "roi_closer",
+      offerBanner: "Flat ₹3,000 Scholarship OFF + Free 2 Demo Classes",
+      welcomeMessage:
+        "Hello! Main Kabir hoon Apex Academy se. Placement-ready batch, fees aur scholarship ke baare mein 1 second mein poochiye!",
+      products: [
+        {
+          id: "co-1",
+          name: "Full-Stack + AI Career Program",
+          price: 29999,
+          billingLabel: "complete cohort",
+          benefit: "Live projects, 1-on-1 mentorship & placement interview prep.",
+          lossWithout:
+            "Bina AI + practical portfolio ke 6–12 mahine job delay matlab ₹2–4 Lakh salary loss.",
+        },
+      ],
+      objections: [
+        {
+          id: "coo-1",
+          trigger: "fees zyada mehenga budget",
+          response:
+            "Easy monthly EMI available hai + pehli 2 demo classes bilkul FREE hain — sirf pasand aane par enroll karein!",
+        },
+      ],
+    },
+  },
+  hotel: {
+    label: "Hotel / Resort / Venue",
+    config: {
+      industry: "hotel",
+      businessName: "Heritage Courtyard Resort",
+      botName: "Meera (Direct Booking AI)",
+      city: "Udaipur",
+      language: "hinglish",
+      salesStyle: "urgency",
+      offerBanner: "Direct Book & Save 18% vs MMT/Booking.com + Complimentary Breakfast",
+      welcomeMessage:
+        "Khamma Ghani! Main Meera hoon Heritage Courtyard se. Direct best rate, wedding group blocks aur room availability check karne ke liye dates batayein!",
+      products: [
+        {
+          id: "ht-1",
+          name: "Deluxe Heritage Suite (Direct Rate)",
+          price: 3999,
+          billingLabel: "per night",
+          benefit: "Complimentary breakfast, early check-in subject to availability & free cancellation.",
+          lossWithout:
+            "OTA portals par same room ₹800–₹1,200/night mehenga padta hai + zero complimentary upgrades.",
+        },
+        {
+          id: "ht-2",
+          name: "Wedding / Corporate Group Block (10+ Rooms)",
+          price: 34999,
+          billingLabel: "per night block",
+          benefit: "Private lawn access, group rate lock & dedicated event coordinator.",
+          lossWithout:
+            "Peak season dates fast block ho jaati hain — baad mein split venues lene padte hain.",
+        },
+      ],
+      objections: [
+        {
+          id: "hto-1",
+          trigger: "price zyada mmt online sasta",
+          response:
+            "Direct booking par hum OTA commission (18–22%) bacha kar aapko guaranteed best rate + free breakfast dete hain! WhatsApp share karein, instant price-match quote bhejti hoon.",
+        },
+      ],
+    },
+  },
+  b2b: {
+    label: "B2B Manufacturing / Trader",
+    config: {
+      industry: "b2b",
+      businessName: "BharatPack Solutions",
+      botName: "Vikram (B2B Sales Desk)",
+      city: "Ahmedabad",
+      language: "hinglish",
+      salesStyle: "roi_closer",
+      offerBanner: "Wholesale Bulk Pricing + Free Sample Dispatch in 24 hrs",
+      welcomeMessage:
+        "Namaste! BharatPack B2B Desk mein swagat hai. Product, MOQ ya GST wholesale rate jaanne ke liye apni requirement likhiye!",
+      products: [
+        {
+          id: "b2b-1",
+          name: "Custom Printed Corrugated Boxes (Bulk)",
+          price: 18500,
+          billingLabel: "per 1,000 pcs",
+          benefit: "3-ply/5-ply export quality, GST invoice & pan-India dispatch.",
+          lossWithout:
+            "Local retailers se ₹4–₹6/box zyada dene par monthly ₹20k–₹50k margin seedha kam hota hai.",
+        },
+      ],
+      objections: [
+        {
+          id: "b2bo-1",
+          trigger: "rate zyada price moq",
+          response:
+            "Direct factory pricing + volume slab discount hai! Quantity aur WhatsApp number share karein — 10 min mein GST proforma quote bhej denge.",
+        },
+      ],
+    },
+  },
+};
+
+function makeId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function buildDefaultState(): BotWorkspaceState {
+  const preset = BOT_INDUSTRY_PRESETS.agency.config;
+  return {
+    config: {
+      slug: "live",
+      whatsappNumber: "919876543210",
+      ...preset,
+    },
+    leads: [
+      {
+        id: "botlead-1",
+        name: "Suresh Agarwal",
+        phone: "9829011223",
+        requirement: "Meta Ads + AI Lead Engine for Jaipur showroom",
+        intent: "Hot",
+        sourceSlug: "live",
+        pushedToCrm: false,
+        createdAt: "2026-12-30T10:30:00.000Z",
+      },
+      {
+        id: "botlead-2",
+        name: "Neha Malhotra",
+        phone: "9811144556",
+        requirement: "Complete AI Sales Suite demo for 8-person team",
+        intent: "Warm",
+        sourceSlug: "live",
+        pushedToCrm: true,
+        createdAt: "2026-12-29T15:15:00.000Z",
+      },
+    ],
+    totalConversations: 48,
+    objectionsHandled: 19,
+  };
+}
+
+interface BotStoreContextValue {
+  botState: BotWorkspaceState;
+  updateConfig: (patch: Partial<BotConfig>) => void;
+  applyIndustryPreset: (industry: BotIndustryKey) => void;
+  addProduct: (item: Omit<BotProductItem, "id">) => void;
+  updateProduct: (id: string, patch: Partial<BotProductItem>) => void;
+  deleteProduct: (id: string) => void;
+  addObjection: (item: Omit<BotObjection, "id">) => void;
+  deleteObjection: (id: string) => void;
+  captureBotLead: (lead: Omit<BotLead, "id" | "pushedToCrm" | "createdAt">) => BotLead;
+  markLeadPushedToCrm: (id: string) => void;
+  incrementStats: (delta?: { conversations?: number; objections?: number }) => void;
+  resetBotDemo: () => void;
+}
+
+const BotStoreContext = createContext<BotStoreContextValue | null>(null);
+
+export function BotStoreProvider({ children }: { children: React.ReactNode }) {
+  const { auth } = useAppStore();
+  const [botState, setBotState] = useState<BotWorkspaceState>(() => buildDefaultState());
+  const [hydrated, setHydrated] = useState(false);
+
+  // Hydrate from localStorage
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<BotWorkspaceState>;
+        if (parsed.config && Array.isArray(parsed.config.products)) {
+          setBotState((prev) => ({ ...prev, ...parsed }));
+        }
+      }
+    } catch {
+      // ignore
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Hydrate from Supabase bot_workspaces when signed in
+  useEffect(() => {
+    const sb = getSupabaseClient();
+    if (!sb || !auth.workspaceId || auth.cloudStatus !== "connected") return;
+    let active = true;
+    sb.from("bot_workspaces")
+      .select("data")
+      .eq("workspace_id", auth.workspaceId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active || error || !data?.data) return;
+        const cloud = data.data as Partial<BotWorkspaceState>;
+        if (cloud.config && Array.isArray(cloud.config.products)) {
+          setBotState((prev) => ({ ...prev, ...cloud }));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth.workspaceId, auth.cloudStatus]);
+
+  // Persist locally & optionally to Supabase
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(botState));
+    } catch {
+      // ignore
+    }
+    const sb = getSupabaseClient();
+    if (sb && auth.workspaceId && auth.cloudStatus === "connected") {
+      void sb
+        .from("bot_workspaces")
+        .upsert({
+          workspace_id: auth.workspaceId,
+          data: botState,
+          updated_at: new Date().toISOString(),
+        })
+        .then(() => undefined);
+    }
+  }, [botState, hydrated, auth.workspaceId, auth.cloudStatus]);
+
+  const updateConfig = useCallback((patch: Partial<BotConfig>) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: { ...prev.config, ...patch },
+    }));
+  }, []);
+
+  const applyIndustryPreset = useCallback((industry: BotIndustryKey) => {
+    const preset = BOT_INDUSTRY_PRESETS[industry].config;
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        ...preset,
+      },
+    }));
+  }, []);
+
+  const addProduct = useCallback((item: Omit<BotProductItem, "id">) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        products: [...prev.config.products, { ...item, id: makeId("bp") }],
+      },
+    }));
+  }, []);
+
+  const updateProduct = useCallback((id: string, patch: Partial<BotProductItem>) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        products: prev.config.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+      },
+    }));
+  }, []);
+
+  const deleteProduct = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        products: prev.config.products.filter((p) => p.id !== id),
+      },
+    }));
+  }, []);
+
+  const addObjection = useCallback((item: Omit<BotObjection, "id">) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        objections: [...prev.config.objections, { ...item, id: makeId("bo") }],
+      },
+    }));
+  }, []);
+
+  const deleteObjection = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        objections: prev.config.objections.filter((o) => o.id !== id),
+      },
+    }));
+  }, []);
+
+  const captureBotLead = useCallback(
+    (lead: Omit<BotLead, "id" | "pushedToCrm" | "createdAt">): BotLead => {
+      const created: BotLead = {
+        ...lead,
+        id: makeId("botlead"),
+        pushedToCrm: false,
+        createdAt: new Date().toISOString(),
+      };
+      setBotState((prev) => ({
+        ...prev,
+        leads: [created, ...prev.leads],
+      }));
+      return created;
+    },
+    []
+  );
+
+  const markLeadPushedToCrm = useCallback((id: string) => {
+    setBotState((prev) => ({
+      ...prev,
+      leads: prev.leads.map((l) => (l.id === id ? { ...l, pushedToCrm: true } : l)),
+    }));
+  }, []);
+
+  const incrementStats = useCallback(
+    (delta?: { conversations?: number; objections?: number }) => {
+      setBotState((prev) => ({
+        ...prev,
+        totalConversations: prev.totalConversations + (delta?.conversations || 0),
+        objectionsHandled: prev.objectionsHandled + (delta?.objections || 0),
+      }));
+    },
+    []
+  );
+
+  const resetBotDemo = useCallback(() => {
+    const fresh = buildDefaultState();
+    setBotState(fresh);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  return (
+    <BotStoreContext.Provider
+      value={{
+        botState,
+        updateConfig,
+        applyIndustryPreset,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        addObjection,
+        deleteObjection,
+        captureBotLead,
+        markLeadPushedToCrm,
+        incrementStats,
+        resetBotDemo,
+      }}
+    >
+      {children}
+    </BotStoreContext.Provider>
+  );
+}
+
+export function useBotStore(): BotStoreContextValue {
+  const ctx = useContext(BotStoreContext);
+  if (!ctx) throw new Error("useBotStore must be used inside BotStoreProvider");
+  return ctx;
+}

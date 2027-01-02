@@ -708,3 +708,33 @@ end;
 $$;
 
 grant execute on function public.unlock_trial_product(text) to authenticated;
+
+-- 20. AI Sales Closer Bot Workspace Data (Optional Cloud Sync)
+create table if not exists public.bot_workspaces (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz default now()
+);
+
+alter table public.bot_workspaces enable row level security;
+
+drop policy if exists "bot_workspaces_owner_all" on public.bot_workspaces;
+create policy "bot_workspaces_owner_all"
+  on public.bot_workspaces for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = workspace_id
+        and (w.owner_user_id = auth.uid() or public.is_platform_owner())
+    )
+  );
+
+grant select, insert, update, delete on public.bot_workspaces to authenticated;

@@ -48,7 +48,7 @@ export interface ProductItem {
   tagline: string;
   description: string;
   status: ProductStatus;
-  icon: "crm" | "whatsapp" | "qr" | "attendance" | "hrm" | "restaurant" | "hotel" | "seo";
+  icon: "crm" | "whatsapp" | "bot" | "qr" | "attendance" | "hrm" | "restaurant" | "hotel" | "seo";
   badgeText: string;
   features: { title: string; desc: string }[];
   useCases: string[];

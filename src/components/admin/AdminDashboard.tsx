@@ -10,7 +10,10 @@ import {
   Download,
   ExternalLink,
   Inbox,
+  LifeBuoy,
   Lock,
+  Mail,
+  MessageCircle,
   Palette,
   Plus,
   RotateCcw,
@@ -22,8 +25,14 @@ import {
 import { useAppStore } from "@/lib/store";
 import { ACCENT_THEMES } from "@/lib/defaults";
 import { OWNER_EMAIL } from "@/lib/supabase";
-import { formatINR, formatShortDate } from "@/lib/helpers";
-import type { AccentColorKey, CustomerAccount, InboundEnquiry, ProductStatus } from "@/lib/types";
+import { formatDateTime, formatINR, formatShortDate } from "@/lib/helpers";
+import type {
+  AccentColorKey,
+  CustomerAccount,
+  InboundEnquiry,
+  ProductStatus,
+  TicketStatus,
+} from "@/lib/types";
 
 type AdminTab =
   | "overview"
@@ -32,6 +41,7 @@ type AdminTab =
   | "pricing"
   | "customers"
   | "enquiries"
+  | "support"
   | "blog";
 
 export function AdminDashboard() {
@@ -53,6 +63,7 @@ export function AdminDashboard() {
     updateEnquiryStatus,
     saveBlogPost,
     deleteBlogPost,
+    replySupportTicket,
     resetDemoData,
   } = useAppStore();
 
@@ -97,6 +108,12 @@ export function AdminDashboard() {
   const [updProductId, setUpdProductId] = useState("sales-crm");
   const [updTitle, setUpdTitle] = useState("");
   const [updDetail, setUpdDetail] = useState("");
+
+  // Support & Glitch Ticket reply drafts
+  const [tktReplyDrafts, setTktReplyDrafts] = useState<Record<string, string>>({});
+  const [tktStatusDrafts, setTktStatusDrafts] = useState<Record<string, TicketStatus>>({});
+  const [tktLinks, setTktLinks] = useState<Record<string, { wa: string; mail: string }>>({});
+  const [tktBusyId, setTktBusyId] = useState<string | null>(null);
 
   // Enquiry filter
   const [enqFilter, setEnqFilter] = useState<string>("All");
@@ -366,6 +383,11 @@ export function AdminDashboard() {
               { id: "pricing", label: "Pricing & Coupons", icon: Tag },
               { id: "customers", label: "Customers", icon: Users },
               { id: "enquiries", label: `Leads & Waitlist (${state.enquiries.length})`, icon: Inbox },
+              {
+                id: "support",
+                label: `Support & Glitches (${(state.tickets || []).filter((t) => t.status !== "Fixed in 24h ✓").length})`,
+                icon: LifeBuoy,
+              },
               { id: "blog", label: "SEO Blog", icon: BookOpen },
             ] as const
           ).map((t) => (
@@ -1417,6 +1439,175 @@ export function AdminDashboard() {
               ))}
             </div>
 
+          </div>
+        )}
+
+        {/* TAB 8: SUPPORT & 24-HOUR GLITCH FIXES */}
+        {tab === "support" && (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+              <h2 className="text-lg font-extrabold text-emerald-950">
+                24-Hour Glitch Fix &amp; Customer Feedback Queue
+              </h2>
+              <p className="mt-0.5 text-xs text-emerald-900">
+                Reply saved here shows instantly on the customer&apos;s Dashboard AND triggers
+                official Company Email + WhatsApp updates (auto when API keys are set, or 1-click
+                buttons below!).
+              </p>
+            </div>
+
+            {(state.tickets || []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                All clear! No glitch reports or feedback tickets yet.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {(state.tickets || []).map((t) => {
+                  const statusVal = tktStatusDrafts[t.id] || t.status;
+                  const replyVal = tktReplyDrafts[t.id] ?? t.ownerReply ?? "";
+                  const pName =
+                    state.products.find((p) => p.id === t.productId)?.shortTitle || t.productId;
+                  const waFallback = `https://wa.me/${
+                    t.phone.replace(/\D/g, "").length === 10
+                      ? `91${t.phone.replace(/\D/g, "")}`
+                      : t.phone.replace(/\D/g, "") || state.brand.whatsappNumber.replace(/\D/g, "")
+                  }?text=${encodeURIComponent(
+                    `Namaste ${t.ownerName} ji,\n\nUpdate on Ticket #${t.ticketCode} (${t.subject}):\nStatus: ${statusVal}\n\n${replyVal}\n\n— ${state.brand.brandName} Support`
+                  )}`;
+                  const mailFallback = `mailto:${encodeURIComponent(t.userEmail)}?subject=${encodeURIComponent(
+                    `[${t.ticketCode}] ${statusVal} — ${state.brand.brandName}`
+                  )}&body=${encodeURIComponent(
+                    `Namaste ${t.ownerName},\n\nStatus: ${statusVal}\n\nReply:\n${replyVal}\n\n— ${state.brand.brandName} Support`
+                  )}`;
+                  const links = tktLinks[t.id] || { wa: waFallback, mail: mailFallback };
+
+                  return (
+                    <div
+                      key={t.id}
+                      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-slate-950 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                              #{t.ticketCode}
+                            </span>
+                            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                              {t.category} · {pName}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                t.status === "Fixed in 24h ✓"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : t.status === "In Progress"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {t.status}
+                            </span>
+                            {t.notifiedEmail && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                Email Auto-Sent ✓
+                              </span>
+                            )}
+                            {t.notifiedWhatsapp && (
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                WA Auto-Sent ✓
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-2 text-base font-extrabold text-slate-950">
+                            {t.subject}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-700">{t.message}</p>
+                          <p suppressHydrationWarning className="mt-1.5 text-[11px] text-slate-500">
+                            <strong className="text-slate-800">{t.ownerName}</strong>{" "}
+                            {t.businessName ? `(${t.businessName})` : ""} · {t.userEmail}
+                            {t.phone ? ` · ${t.phone}` : ""} · {formatDateTime(t.createdAt)}
+                          </p>
+                        </div>
+
+                        <select
+                          value={statusVal}
+                          onChange={(e) =>
+                            setTktStatusDrafts((prev) => ({
+                              ...prev,
+                              [t.id]: e.target.value as TicketStatus,
+                            }))
+                          }
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+                        >
+                          <option value="Open">🔴 Open</option>
+                          <option value="In Progress">🟡 In Progress</option>
+                          <option value="Fixed in 24h ✓">🟢 Fixed in 24h ✓</option>
+                        </select>
+                      </div>
+
+                      <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3">
+                        <textarea
+                          rows={2}
+                          value={replyVal}
+                          onChange={(e) =>
+                            setTktReplyDrafts((prev) => ({ ...prev, [t.id]: e.target.value }))
+                          }
+                          placeholder="Write official reply for the customer (shown on Dashboard + sent via Email/WhatsApp)..."
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs outline-none focus:border-emerald-500 focus:bg-white"
+                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={tktBusyId === t.id || !replyVal.trim()}
+                            onClick={async () => {
+                              setTktBusyId(t.id);
+                              const res = await replySupportTicket(t.id, {
+                                status: statusVal,
+                                ownerReply: replyVal,
+                              });
+                              setTktBusyId(null);
+                              if (res.waClickLink || res.mailtoLink) {
+                                setTktLinks((prev) => ({
+                                  ...prev,
+                                  [t.id]: {
+                                    wa: res.waClickLink || waFallback,
+                                    mail: res.mailtoLink || mailFallback,
+                                  },
+                                }));
+                              }
+                              const autoInfo = [
+                                res.emailSent ? "Email Auto-Sent ✓" : "Email Ready (1-Click)",
+                                res.whatsappSent ? "WA Auto-Sent ✓" : "WA Ready (1-Click)",
+                              ].join(" · ");
+                              showToast(`Reply saved for #${t.ticketCode}! ${autoInfo}`);
+                            }}
+                            className="brand-bg rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
+                          >
+                            {tktBusyId === t.id
+                              ? "Saving & Sending..."
+                              : "Save Reply + Auto Email & WhatsApp →"}
+                          </button>
+
+                          <a
+                            href={links.wa}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" /> Company WhatsApp
+                          </a>
+                          <a
+                            href={links.mail}
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                          >
+                            <Mail className="h-3.5 w-3.5" /> Company Email
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>

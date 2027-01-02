@@ -738,3 +738,58 @@ create policy "bot_workspaces_owner_all"
   );
 
 grant select, insert, update, delete on public.bot_workspaces to authenticated;
+
+-- 21. 24-Hour Glitch Fix & Customer Feedback Hub
+create table if not exists public.support_tickets (
+  id text primary key,
+  ticket_code text not null,
+  user_email text not null,
+  owner_name text default '',
+  business_name text default '',
+  phone text default '',
+  product_id text default 'general',
+  category text default 'Bug / Glitch',
+  subject text not null,
+  message text not null,
+  status text default 'Open',
+  owner_reply text default '',
+  replied_at timestamptz,
+  notified_email boolean default false,
+  notified_whatsapp boolean default false,
+  created_at timestamptz default now()
+);
+
+alter table public.support_tickets enable row level security;
+
+drop policy if exists "support_tickets_select" on public.support_tickets;
+create policy "support_tickets_select"
+  on public.support_tickets for select
+  to authenticated
+  using (
+    public.is_platform_owner()
+    or lower(coalesce(user_email, '')) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+
+drop policy if exists "support_tickets_insert" on public.support_tickets;
+create policy "support_tickets_insert"
+  on public.support_tickets for insert
+  to authenticated
+  with check (
+    public.is_platform_owner()
+    or lower(coalesce(user_email, '')) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+
+drop policy if exists "support_tickets_owner_update" on public.support_tickets;
+create policy "support_tickets_owner_update"
+  on public.support_tickets for update
+  to authenticated
+  using (public.is_platform_owner())
+  with check (public.is_platform_owner());
+
+drop policy if exists "support_tickets_owner_delete" on public.support_tickets;
+create policy "support_tickets_owner_delete"
+  on public.support_tickets for delete
+  to authenticated
+  using (public.is_platform_owner());
+
+grant select, insert, update, delete on public.support_tickets to authenticated;

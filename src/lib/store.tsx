@@ -25,7 +25,10 @@ import type {
   ProductStatus,
   Quotation,
   QuoteItem,
+  SupportTicket,
   TeamMember,
+  TicketCategory,
+  TicketStatus,
 } from "./types";
 
 const STORAGE_KEY = "scaleflow_saas_v1";
@@ -119,6 +122,21 @@ interface AppStoreContextValue {
   updateMetaAdsConfig: (patch: Partial<MetaAdsConfig>) => void;
   sendMetaCapiSignal: (lead: Lead, stageOverride?: LeadStage) => Promise<MetaCapiLog | null>;
   clearMetaLogs: () => void;
+  submitSupportTicket: (params: {
+    productId: string;
+    category: TicketCategory;
+    subject: string;
+    message: string;
+  }) => Promise<{ ticket: SupportTicket; emailSent: boolean; whatsappSent: boolean }>;
+  replySupportTicket: (
+    id: string,
+    patch: { status: TicketStatus; ownerReply: string }
+  ) => Promise<{
+    emailSent: boolean;
+    whatsappSent: boolean;
+    waClickLink: string;
+    mailtoLink: string;
+  }>;
   resetDemoData: () => void;
 }
 
@@ -298,6 +316,7 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
           plans: Array.isArray(parsed.plans) ? mergePlans(parsed.plans) : prev.plans,
           metaAds: { ...DEFAULT_META_ADS_CONFIG, ...(parsed.metaAds || {}) },
           metaLogs: Array.isArray(parsed.metaLogs) ? parsed.metaLogs : [],
+          tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
         }));
       }
     } catch {
@@ -653,6 +672,41 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
             source: "metadata",
           };
         }
+      }
+    }
+
+    // 4. Fetch support tickets (owner gets all, customer gets own via RLS)
+    if (currentUser) {
+      try {
+        const { data: ticketRows, error: tErr } = await sb
+          .from("support_tickets")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (!tErr && Array.isArray(ticketRows)) {
+          setState((prev) => ({
+            ...prev,
+            tickets: ticketRows.map((r) => ({
+              id: String(r.id),
+              ticketCode: String(r.ticket_code || ""),
+              userEmail: String(r.user_email || ""),
+              ownerName: String(r.owner_name || ""),
+              businessName: String(r.business_name || ""),
+              phone: String(r.phone || ""),
+              productId: String(r.product_id || "general"),
+              category: (r.category as TicketCategory) || "Bug / Glitch",
+              subject: String(r.subject || ""),
+              message: String(r.message || ""),
+              status: (r.status as TicketStatus) || "Open",
+              ownerReply: String(r.owner_reply || ""),
+              repliedAt: r.replied_at ? String(r.replied_at) : null,
+              notifiedEmail: Boolean(r.notified_email),
+              notifiedWhatsapp: Boolean(r.notified_whatsapp),
+              createdAt: String(r.created_at || new Date().toISOString()),
+            })),
+          }));
+        }
+      } catch {
+        // table not yet created — fall back cleanly to localStorage
       }
     }
 
@@ -1673,6 +1727,211 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({ ...prev, metaLogs: [] }));
   }, []);
 
+  const submitSupportTicket = useCallback(
+    async (params: {
+      productId: string;
+      category: TicketCategory;
+      subject: string;
+      message: string;
+    }) => {
+      const code = `FIX-${Math.floor(1000 + Math.random() * 9000)}`;
+      const now = new Date().toISOString();
+      const ticket: SupportTicket = {
+        id: makeId("tkt"),
+        ticketCode: code,
+        userEmail: auth.user?.email || "",
+        ownerName: auth.customerAccess?.ownerName || auth.user?.email || "Customer",
+        businessName: auth.customerAccess?.businessName || "",
+        phone: auth.customerAccess?.phone || "",
+        productId: params.productId || "general",
+        category: params.category,
+        subject: params.subject.trim(),
+        message: params.message.trim(),
+        status: "Open",
+        ownerReply: "",
+        repliedAt: null,
+        notifiedEmail: false,
+        notifiedWhatsapp: false,
+        createdAt: now,
+      };
+
+      setState((prev) => ({
+        ...prev,
+        tickets: [ticket, ...(prev.tickets || [])],
+      }));
+
+      const sb = getSupabaseClient();
+      if (sb && auth.cloudStatus === "connected") {
+        void sb
+          .from("support_tickets")
+          .insert({
+            id: ticket.id,
+            ticket_code: ticket.ticketCode,
+            user_email: ticket.userEmail,
+            owner_name: ticket.ownerName,
+            business_name: ticket.businessName,
+            phone: ticket.phone,
+            product_id: ticket.productId,
+            category: ticket.category,
+            subject: ticket.subject,
+            message: ticket.message,
+            status: ticket.status,
+            owner_reply: "",
+            notified_email: false,
+            notified_whatsapp: false,
+            created_at: ticket.createdAt,
+          })
+          .then(() => undefined);
+
+        // Also mirror into inbound_enquiries so owner never misses a glitch even before Section 21 SQL
+        void sb
+          .from("inbound_enquiries")
+          .insert({
+            id: makeId("enq"),
+            type: "Contact",
+            product: `[${ticket.ticketCode}] ${ticket.category} · ${ticket.productId}`,
+            name: ticket.ownerName,
+            business_name: ticket.businessName,
+            phone: ticket.phone,
+            email: ticket.userEmail,
+            city: auth.customerAccess?.city || "",
+            message: `${ticket.subject} — ${ticket.message}`,
+            status: "New",
+            created_at: now,
+          })
+          .then(() => undefined);
+      }
+
+      let emailSent = false;
+      let whatsappSent = false;
+      try {
+        const res = await fetch("/api/support/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            event: "created",
+            ticket,
+            brandName: state.brand.brandName,
+            companyEmail: state.brand.supportEmail,
+            companyWhatsapp: state.brand.whatsappNumber,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { emailSent?: boolean; whatsappSent?: boolean };
+          emailSent = Boolean(data.emailSent);
+          whatsappSent = Boolean(data.whatsappSent);
+          if (emailSent || whatsappSent) {
+            setState((prev) => ({
+              ...prev,
+              tickets: (prev.tickets || []).map((t) =>
+                t.id === ticket.id
+                  ? { ...t, notifiedEmail: emailSent, notifiedWhatsapp: whatsappSent }
+                  : t
+              ),
+            }));
+          }
+        }
+      } catch {
+        // non-blocking
+      }
+
+      return { ticket, emailSent, whatsappSent };
+    },
+    [auth.user, auth.customerAccess, auth.cloudStatus, state.brand.brandName, state.brand.supportEmail, state.brand.whatsappNumber]
+  );
+
+  const replySupportTicket = useCallback(
+    async (id: string, patch: { status: TicketStatus; ownerReply: string }) => {
+      const target = (state.tickets || []).find((t) => t.id === id);
+      const repliedAt = new Date().toISOString();
+      const updatedTicket: SupportTicket | null = target
+        ? {
+            ...target,
+            status: patch.status,
+            ownerReply: patch.ownerReply.trim(),
+            repliedAt,
+          }
+        : null;
+
+      setState((prev) => ({
+        ...prev,
+        tickets: (prev.tickets || []).map((t) =>
+          t.id === id
+            ? { ...t, status: patch.status, ownerReply: patch.ownerReply.trim(), repliedAt }
+            : t
+        ),
+      }));
+
+      let emailSent = false;
+      let whatsappSent = false;
+      let waClickLink = "";
+      let mailtoLink = "";
+
+      if (updatedTicket) {
+        try {
+          const res = await fetch("/api/support/notify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              event: "replied",
+              ticket: updatedTicket,
+              brandName: state.brand.brandName,
+              companyEmail: state.brand.supportEmail,
+              companyWhatsapp: state.brand.whatsappNumber,
+            }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              emailSent?: boolean;
+              whatsappSent?: boolean;
+              waClickLink?: string;
+              mailtoLink?: string;
+            };
+            emailSent = Boolean(data.emailSent);
+            whatsappSent = Boolean(data.whatsappSent);
+            waClickLink = data.waClickLink || "";
+            mailtoLink = data.mailtoLink || "";
+          }
+        } catch {
+          // ignore
+        }
+
+        const sb = getSupabaseClient();
+        if (sb && auth.isOwner && auth.cloudStatus === "connected") {
+          void sb
+            .from("support_tickets")
+            .update({
+              status: patch.status,
+              owner_reply: patch.ownerReply.trim(),
+              replied_at: repliedAt,
+              notified_email: emailSent || target?.notifiedEmail || false,
+              notified_whatsapp: whatsappSent || target?.notifiedWhatsapp || false,
+            })
+            .eq("id", id)
+            .then(() => undefined);
+        }
+
+        if (emailSent || whatsappSent) {
+          setState((prev) => ({
+            ...prev,
+            tickets: (prev.tickets || []).map((t) =>
+              t.id === id
+                ? {
+                    ...t,
+                    notifiedEmail: emailSent || t.notifiedEmail,
+                    notifiedWhatsapp: whatsappSent || t.notifiedWhatsapp,
+                  }
+                : t
+            ),
+          }));
+        }
+      }
+
+      return { emailSent, whatsappSent, waClickLink, mailtoLink };
+    },
+    [state.tickets, state.brand.brandName, state.brand.supportEmail, state.brand.whatsappNumber, auth.isOwner, auth.cloudStatus]
+  );
+
   const resetDemoData = useCallback(() => {
     setState(DEFAULT_APP_STATE);
     try {
@@ -1723,6 +1982,8 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
         updateMetaAdsConfig,
         sendMetaCapiSignal,
         clearMetaLogs,
+        submitSupportTicket,
+        replySupportTicket,
         resetDemoData,
       }}
     >

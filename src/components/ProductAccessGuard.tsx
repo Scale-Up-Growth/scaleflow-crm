@@ -9,6 +9,7 @@ import {
   Bot,
   Clock,
   CreditCard,
+  LifeBuoy,
   Lock,
   PlayCircle,
   ShieldCheck,
@@ -260,6 +261,12 @@ export function ProductAccessGuard({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <Link
+            href="/dashboard#support-hub"
+            className="inline-flex items-center gap-1 rounded-lg bg-amber-400/20 px-2.5 py-1 font-bold text-amber-200 transition hover:bg-amber-400/30"
+          >
+            <LifeBuoy className="h-3.5 w-3.5" /> Report Glitch
+          </Link>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}

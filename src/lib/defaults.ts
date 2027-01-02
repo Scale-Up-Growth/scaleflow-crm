@@ -2145,4 +2145,5 @@ export const DEFAULT_APP_STATE: AppState = {
   monthlyTarget: 1000000,
   metaAds: DEFAULT_META_ADS_CONFIG,
   metaLogs: [],
+  tickets: [],
 };

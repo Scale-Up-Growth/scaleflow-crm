@@ -232,6 +232,33 @@ export interface TeamMember {
   role: string;
 }
 
+export type TicketCategory =
+  | "Bug / Glitch"
+  | "Feature Request"
+  | "Setup Help"
+  | "Feedback";
+
+export type TicketStatus = "Open" | "In Progress" | "Fixed in 24h ✓";
+
+export interface SupportTicket {
+  id: string;
+  ticketCode: string;
+  userEmail: string;
+  ownerName: string;
+  businessName: string;
+  phone: string;
+  productId: string;
+  category: TicketCategory;
+  subject: string;
+  message: string;
+  status: TicketStatus;
+  ownerReply: string;
+  repliedAt: string | null;
+  notifiedEmail: boolean;
+  notifiedWhatsapp: boolean;
+  createdAt: string;
+}
+
 export interface AppState {
   brand: BrandSettings;
   products: ProductItem[];
@@ -251,4 +278,5 @@ export interface AppState {
   monthlyTarget?: number;
   metaAds?: MetaAdsConfig;
   metaLogs?: MetaCapiLog[];
+  tickets?: SupportTicket[];
 }

@@ -130,6 +130,9 @@ export function HomeClient() {
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-emerald-600" /> GST Invoice Ready
               </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" /> 24-Hour Glitch Fix Guarantee
+              </span>
             </div>
           </div>
 
@@ -682,6 +685,66 @@ export function HomeClient() {
               )}
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* 24-HOUR GLITCH FIX GUARANTEE */}
+      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-indigo-50/60 p-7 shadow-sm sm:p-10">
+          <div className="mx-auto max-w-3xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1 text-xs font-extrabold text-emerald-800">
+              <ShieldCheck className="h-4 w-4" /> Industry-First Support Promise
+            </span>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+              Spot a glitch? We fix it within{" "}
+              <span className="text-emerald-700">24 hours — guaranteed.</span>
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+              Big SaaS companies trap you in endless ticket bots for weeks. With{" "}
+              <strong className="text-slate-900">{state.brand.brandName}</strong>, report any
+              issue or feedback right from your dashboard — we fix it fast and reply directly on
+              your Dashboard, Email &amp; WhatsApp.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-sm font-black text-emerald-700">
+                1
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-slate-950">
+                1-Click Report Inside Every App
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Spot a bug or need a small tweak? Tap &ldquo;Report Glitch&rdquo; inside any app
+                or your Customer Dashboard in 10 seconds.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-indigo-100 bg-white p-5 shadow-sm">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-100 text-sm font-black text-indigo-700">
+                2
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-slate-950">
+                Fixed Within 24 Hours
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Direct engineering priority — no endless call-center loops or copy-paste
+                excuses. Real fixes pushed live fast.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
+              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-sm font-black text-amber-800">
+                3
+              </span>
+              <h3 className="mt-3 text-base font-extrabold text-slate-950">
+                Updates on Dashboard, Email &amp; WhatsApp
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                Instant confirmation &amp; official resolution replies from our company email and
+                WhatsApp number — full transparency.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
